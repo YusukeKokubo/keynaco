@@ -276,8 +276,7 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
     func testSecondBackspaceDoesNotPenalizeAgain() {
         handler.db.record(input: "あ", output: "阿")
         handler.lastConfirmedContext = LastConfirmedContext(
-            input: "あ", output: "阿",
-            fullReading: nil
+            input: "あ", output: "阿"
         )
         _ = press(keyCode: 51)
         XCTAssertTrue(handler.db.exactOutputs(reading: "あ").isEmpty)
@@ -313,18 +312,18 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
     }
 
     func testLastCommittedOutputNilAfterNewline() {
-        // 「今日」を確定 → lastCommittedOutput が設定される
+        // 「今日」を確定 → committedHistory.last が設定される
         typeRomaji("kyou")
         press(keyCode: 36, candidateVisible: true, selectedText: "今日")
         press(keyCode: 53)
-        XCTAssertEqual(handler.lastCommittedOutput, "今日")
+        XCTAssertEqual(handler.committedHistory.last, "今日")
 
-        // 組成なし Enter（改行）→ committedHistory がクリアされ lastCommittedOutput が nil になる
+        // 組成なし Enter（改行）→ committedHistory がクリアされ committedHistory.last が nil になる
         let passthrough = press(keyCode: 36)
         XCTAssertFalse(passthrough.consumed, "空組成 Enter はホストへ渡す")
         XCTAssertTrue(handler.leftContextIMKCache.isInvalidated,
                       "InputController は未消費でも surrounding キャッシュを捨てる必要がある")
-        XCTAssertNil(handler.lastCommittedOutput, "改行後は lastCommittedOutput が nil になるはず")
+        XCTAssertNil(handler.committedHistory.last, "改行後は committedHistory.last が nil になるはず")
     }
 
     // MARK: - 句読点確定による committedHistory クリア
@@ -387,7 +386,7 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
         for i in 0..<6 {
             handler.commitText(text: "word\(i)", client: client)
         }
-        XCTAssertEqual(handler.lastCommittedOutput, "word5")
+        XCTAssertEqual(handler.committedHistory.last, "word5")
         XCTAssertFalse(handler.committedHistory.contains("word0"))
         XCTAssertEqual(handler.committedHistory.count, 5)
     }
@@ -401,19 +400,19 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
     func testSentenceTerminatorClearsCommittedOutputs() {
         handler.commitText(text: "昨日", client: client)
         handler.commitText(text: "東京", client: client)
-        XCTAssertEqual(handler.lastCommittedOutput, "東京")
+        XCTAssertEqual(handler.committedHistory.last, "東京")
         XCTAssertEqual(handler.committedHistory.count, 2)
 
         handler.commitText(text: "。", client: client)
         XCTAssertTrue(handler.committedHistory.isEmpty)
-        XCTAssertNil(handler.lastCommittedOutput)
+        XCTAssertNil(handler.committedHistory.last)
     }
 
     func testSentenceTerminatorPreventsCrossSentenceContext() {
         handler.commitText(text: "東京", client: client)
         handler.commitText(text: "。", client: client)
         handler.commitText(text: "大阪", client: client)
-        XCTAssertEqual(handler.lastCommittedOutput, "大阪")
+        XCTAssertEqual(handler.committedHistory.last, "大阪")
         XCTAssertEqual(handler.committedHistory, ["大阪"])
     }
 

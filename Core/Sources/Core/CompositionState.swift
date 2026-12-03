@@ -74,9 +74,4 @@ public struct CompositionState {
         pendingRomaji = ""
         return true
     }
-
-    /// Shift 入力の検出
-    public static func isShiftInput(characters: String, baseCharacters: String) -> Bool {
-        characters != baseCharacters
-    }
 }

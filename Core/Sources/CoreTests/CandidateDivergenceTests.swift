@@ -29,7 +29,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
             isExplicit: true
         )
         let ctx = handler.candidateSession.makeContext()
-        handler.commitComposition(client: client, candidate: ctx, trigger: .enter)
+        handler.commitComposition(client: client, candidate: ctx)
         guard let record = handler.effects.divergenceRecord else {
             XCTFail("divergence record が記録されてない"); return
         }
@@ -48,7 +48,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
             isExplicit: false
         )
         let ctx = handler.candidateSession.makeContext()
-        handler.commitComposition(client: client, candidate: ctx, trigger: .enter)
+        handler.commitComposition(client: client, candidate: ctx)
         XCTAssertNil(handler.effects.divergenceRecord,
                      "Z1 == confirmed なら記録対象外")
     }
@@ -59,8 +59,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
             ts: 0, reading: "はし", z1: "はし", confirmed: "箸",
             selectedRow: 1, wasExplicit: true,
             candidates: ["はし", "箸"], leftContext: nil,
-            confirmedSource: "dict", initialRow: 0,
-            initialRowReason: InitialRowReason.scoreOrder.rawValue
+            confirmedSource: "dict"
         )
         XCTAssertNil(record.rescuedBy)
         XCTAssertNil(record.asDictionary()["rescued_by"] as? String)
@@ -72,8 +71,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
             ts: 0, reading: "しょり", z1: "しょり", confirmed: "処理",
             selectedRow: 0, wasExplicit: false,
             candidates: ["処理", "しょり"], leftContext: nil,
-            confirmedSource: "history", initialRow: 0,
-            initialRowReason: InitialRowReason.scoreOrder.rawValue
+            confirmedSource: "history"
         )
         XCTAssertEqual(record.rescuedBy, "history")
         XCTAssertEqual(record.asDictionary()["rescued_by"] as? String, "history")
@@ -85,8 +83,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
             ts: 0, reading: "あい", z1: "愛", confirmed: "藍",
             selectedRow: 1, wasExplicit: true,
             candidates: ["愛", "藍"], leftContext: nil,
-            confirmedSource: "dict", initialRow: 0,
-            initialRowReason: InitialRowReason.scoreOrder.rawValue,
+            confirmedSource: "dict",
             scoredSources: ["azooKey(0):愛(10.00)", "userDictExact:藍(50.00)"]
         )
         let dict = record.asDictionary()
@@ -100,8 +97,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
             ts: 0, reading: "あい", z1: "愛", confirmed: "藍",
             selectedRow: 1, wasExplicit: true,
             candidates: ["愛", "藍"], leftContext: nil,
-            confirmedSource: "dict", initialRow: 0,
-            initialRowReason: InitialRowReason.scoreOrder.rawValue
+            confirmedSource: "dict"
         )
         XCTAssertNil(record.asDictionary()["scored_sources"])
     }
@@ -112,7 +108,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
             ts: 0, reading: "x", z1: "a", confirmed: "b",
             selectedRow: 0, wasExplicit: false,
             candidates: ["a","b"], leftContext: nil,
-            confirmedSource: "", initialRow: 0, initialRowReason: ""
+            confirmedSource: ""
         )
         XCTAssertNil(record.rescuedBy)
     }
@@ -127,7 +123,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
             isExplicit: true
         )
         let ctx = handler.candidateSession.makeContext()
-        handler.commitComposition(client: client, candidate: ctx, trigger: .enter)
+        handler.commitComposition(client: client, candidate: ctx)
         XCTAssertNil(handler.effects.divergenceRecord,
                      "azooKeyApiOrder が空 = Zenzai 文脈未確定 のとき記録対象外")
     }

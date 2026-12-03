@@ -12,7 +12,7 @@ extension InputHandler {
     @discardableResult
     mutating func doConfirmSelection(candidate: CandidateContext, client: TextInputClient) -> CandidateAction {
         guard state.isComposing else { return .none }
-        commitComposition(client: client, candidate: candidate, trigger: .enter)
+        commitComposition(client: client, candidate: candidate)
         return .dismiss
     }
 
@@ -49,7 +49,7 @@ extension InputHandler {
         case KeyCode.escape:
             return doEscape(client: client)
         case KeyCode.rightArrow:
-            commitComposition(client: client, trigger: .rightArrow)
+            commitComposition(client: client)
             return (true, .dismiss)
         case KeyCode.backspace where modifiers.contains(.shift):
             let row = candidate.selectedRow

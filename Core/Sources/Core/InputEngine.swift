@@ -117,7 +117,7 @@ public final class InputEngine {
         handler.invalidateMarkedTextSyncCache()
         handler.committedHistory = []
         handler.sessionTextBuffer = ""
-        LeftContextSource.resetCache(&handler.leftContextIMKCache)
+        handler.leftContextIMKCache = .empty
         handler.leftContext = .empty
         handler.ignoreNextModeSwitch = true
         handler.deferAzooKeyWhileTyping = true
@@ -132,10 +132,10 @@ public final class InputEngine {
         guard !(session.isVisible && handler.state.composedHiragana.isEmpty && !session.isBracketMode) else {
             return nil
         }
-        handler.commitComposition(client: client, candidate: session.makeContext(), trigger: .deactivate)
+        handler.commitComposition(client: client, candidate: session.makeContext())
         let effects = takeEffects()
         handler.candidateSession.reset()
-        LeftContextSource.resetCache(&handler.leftContextIMKCache)
+        handler.leftContextIMKCache = .empty
         handler.leftContext = .empty
         return effects
     }

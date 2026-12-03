@@ -108,12 +108,6 @@ final class LeftContextSourceTests: XCTestCase {
         XCTAssertEqual(cache.snapshot, snap)
     }
 
-    func testResetCache() {
-        var cache: LeftContextIMKCache = .invalidated
-        LeftContextSource.resetCache(&cache)
-        XCTAssertEqual(cache, LeftContextIMKCache())
-    }
-
     // MARK: - Sandbox
 
     func testSandboxResolveFromDocumentBefore() {

@@ -78,10 +78,6 @@ public final class DatabaseManager: @unchecked Sendable {
 
     // MARK: - セットアップ
 
-    static var dbPath: String {
-        latencyLogURL.deletingLastPathComponent().appendingPathComponent("history.db").path
-    }
-
     public static var latencyLogURL: URL {
         FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -289,8 +285,7 @@ public final class DatabaseManager: @unchecked Sendable {
     /// 確定直後 Backspace（誤変換訂正）で history をペナルティする。
     func penalizeAll(
         input: String,
-        output: String,
-        fullReading: String?
+        output: String
     ) {
         dispatchWrite {
             let canonical = self.resolveHistoryInputOnQueue(reading: input, output: output)

@@ -255,7 +255,7 @@ final class DatabaseManagerTests: XCTestCase {
             db.fetchAllHistory().first(where: { $0.output == "種類" })?.count, 2
         )
 
-        db.penalizeAll(input: "しゅ", output: "種類", fullReading: nil)
+        db.penalizeAll(input: "しゅ", output: "種類")
         XCTAssertEqual(
             db.fetchAllHistory().first(where: { $0.output == "種類" })?.count, 1,
             "短い読みで確定しても最長読みの行をペナルティする"
@@ -396,8 +396,6 @@ final class DatabaseManagerTests: XCTestCase {
 
     func testUpsertPOSClassification_insertsStubWhenNoHistoryRow() {
         db.upsertPOSClassification(output: "keynaco", reading: "けいなこ", pos: "noun", lcid: 1285)
-        XCTAssertEqual(db.posForOutput("keynaco"), "noun")
-        XCTAssertEqual(db.lcidForOutput("keynaco"), 1285)
         let classification = db.classificationForOutput("keynaco")
         XCTAssertEqual(classification.pos, "noun")
         XCTAssertEqual(classification.lcid, 1285)
@@ -491,7 +489,7 @@ final class DatabaseManagerTests: XCTestCase {
 
     func testPenalizeAllDeletesHistoryWhenCountReachesZero() {
         db.record(input: "あ", output: "阿")
-        db.penalizeAll(input: "あ", output: "阿", fullReading: nil)
+        db.penalizeAll(input: "あ", output: "阿")
         XCTAssertTrue(db.historyExactOutputs(reading: "あ").isEmpty)
     }
 }

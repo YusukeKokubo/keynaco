@@ -63,20 +63,10 @@ public final class AzooKeyConverter: @unchecked Sendable {
         let filtered = filterCandidatesForDisplay(candidates, inputLength: inputLength)
         let source = filtered.isEmpty ? candidates : filtered
         return source.map { candidate in
-            let segments = candidate.data.map { element in
-                AzooKeySegmentSnapshot(
-                    word: element.word,
-                    ruby: element.ruby,
-                    lcid: element.lcid,
-                    rcid: element.rcid,
-                    isJoshiLcid: CIDData.isJoshi(cid: element.lcid),
-                    isJoshiRcid: CIDData.isJoshi(cid: element.rcid)
-                )
-            }
-            return AzooKeyCandidate(
-                text: candidate.text,
-                shouldTrimTrailingJoshi: shouldTrimTrailingJoshi(segments: segments)
-            )
+            // PLAN260710a の trim 条件: セグメント 2 以上かつ末尾 lcid が joshi。
+            let trimsTrailingJoshi = candidate.data.count >= 2
+                && candidate.data.last.map { CIDData.isJoshi(cid: $0.lcid) } == true
+            return AzooKeyCandidate(text: candidate.text, shouldTrimTrailingJoshi: trimsTrailingJoshi)
         }
     }
 
@@ -479,28 +469,6 @@ public final class AzooKeyConverter: @unchecked Sendable {
         guard let candidate = cachedCandidate(reading: reading, text: text) else { return nil }
         let ruby = candidate.data.map(\.ruby).joined()
         return ruby.isEmpty ? nil : ruby
-    }
-
-    /// キャッシュ上の候補の `data` セグメント構成（PLAN260710a POC ゲート用）。
-    /// `requestCandidates` 済みでキャッシュに残っていることが前提。ミスなら nil。
-    public func segmentSnapshots(for reading: String, text: String) -> [AzooKeySegmentSnapshot]? {
-        guard let candidate = cachedCandidate(reading: reading, text: text) else { return nil }
-        return candidate.data.map { element in
-            AzooKeySegmentSnapshot(
-                word: element.word,
-                ruby: element.ruby,
-                lcid: element.lcid,
-                rcid: element.rcid,
-                isJoshiLcid: CIDData.isJoshi(cid: element.lcid),
-                isJoshiRcid: CIDData.isJoshi(cid: element.rcid)
-            )
-        }
-    }
-
-    /// PLAN260710a の trim 条件: セグメント 2 以上かつ末尾 lcid が joshi。
-    public static func shouldTrimTrailingJoshi(segments: [AzooKeySegmentSnapshot]) -> Bool {
-        guard segments.count >= 2, let last = segments.last else { return false }
-        return last.isJoshiLcid
     }
 
     /// `cacheKey` の先頭セグメント（`|` より前）を読みとして取り出す。

@@ -215,11 +215,4 @@ final class CompositionStateTests: XCTestCase {
         XCTAssertEqual(s.composedHiragana, "かん")
         XCTAssertEqual(s.pendingRomaji, "")
     }
-
-    // MARK: - isShiftInput
-
-    func testIsShiftInput() {
-        XCTAssertTrue(CompositionState.isShiftInput(characters: "A", baseCharacters: "a"))
-        XCTAssertFalse(CompositionState.isShiftInput(characters: "a", baseCharacters: "a"))
-    }
 }

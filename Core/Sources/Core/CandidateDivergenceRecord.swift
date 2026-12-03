@@ -17,11 +17,6 @@ public struct CandidateDivergenceRecord: Sendable, Equatable {
     public let leftContext: String?
     /// 確定候補のセクション由来。"fixed"（ひらがな固定/ユーザー辞書）/ "history" / "dict"。
     public let confirmedSource: String
-    /// `.show` 時の初期選択行。ユーザーがスクロールしていれば `selectedRow` と異なる。
-    public let initialRow: Int
-    /// 初期行を選んだ理由（`InitialRowReason.rawValue`）。production で emit される値は
-    /// `hiraganaPreferred` / `hiraganaBuiltin` / `scoreOrder` の 3 種。
-    public let initialRowReason: String
 
     /// 候補ごとの source + score の compact 表現（例: `"historyExact:漢字(8.50)"`）。
     /// Debug ビルドのみ。後から score 設計（`userDictExactScore` 等の固定値）の妥当性を
@@ -50,8 +45,6 @@ public struct CandidateDivergenceRecord: Sendable, Equatable {
         candidates: [String],
         leftContext: String?,
         confirmedSource: String,
-        initialRow: Int,
-        initialRowReason: String,
         scoredSources: [String]? = nil
     ) {
         self.ts = ts
@@ -63,8 +56,6 @@ public struct CandidateDivergenceRecord: Sendable, Equatable {
         self.candidates = candidates
         self.leftContext = leftContext
         self.confirmedSource = confirmedSource
-        self.initialRow = initialRow
-        self.initialRowReason = initialRowReason
         self.scoredSources = scoredSources
     }
 
@@ -78,8 +69,6 @@ public struct CandidateDivergenceRecord: Sendable, Equatable {
             "was_explicit": wasExplicit,
             "candidates": candidates,
             "confirmed_source": confirmedSource,
-            "initial_row": initialRow,
-            "initial_row_reason": initialRowReason,
         ]
         if let leftContext { dict["left_context"] = leftContext }
         if let rescued = rescuedBy { dict["rescued_by"] = rescued }

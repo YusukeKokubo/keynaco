@@ -114,7 +114,6 @@ final class InputHandlerDeferAzooKeyTests: InputHandlerTestCase {
         applyCandidateAction(handler.buildCandidateListWithoutAzooKey(trigger: .whileTyping).action)
         XCTAssertFalse(handler.candidateSession.isExplicitlySelected)
         XCTAssertEqual(handler.candidateSession.candidates, ["アイ"])
-        XCTAssertFalse(handler.candidateSession.candidates.contains(where: KanaUtils.containsCJKIdeograph))
         let ctx = handler.candidateSession.makeContext()
         let (_, action) = handleAndApply(
             keyCode: KeyCode.space, characters: " ", baseCharacters: " ", candidate: ctx

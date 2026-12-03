@@ -14,16 +14,7 @@ enum KanaUtils {
         scalar.value >= 0x30A1 && scalar.value <= 0x30F6
     }
 
-    /// CJK 統合漢字・拡張 A・々（AzooKey 残余フィルタと同じ範囲）。
-    static func containsCJKIdeograph(_ text: String) -> Bool {
-        text.unicodeScalars.contains { scalar in
-            (0x4E00...0x9FFF).contains(scalar.value)
-                || (0x3400...0x4DBF).contains(scalar.value)
-                || scalar.value == 0x3005
-        }
-    }
-
-/// 小書き仮名（拗音・促音以外の縮み仮名）。モーラ数カウントでは 1 モーラに含めない。
+    /// 小書き仮名（拗音・促音以外の縮み仮名）。モーラ数カウントでは 1 モーラに含めない。
     private static let moraSmallKana: Set<Character> = [
         "ぁ", "ぃ", "ぅ", "ぇ", "ぉ", "ゃ", "ゅ", "ょ", "ゎ", "ゕ", "ゖ",
     ]

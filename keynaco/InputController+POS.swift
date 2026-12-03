@@ -20,11 +20,11 @@ extension InputController {
         converter: AzooKeyConverting
     ) {
         guard HiraganaPreferredBuiltins.words[output] == nil else { return }
-        if let pos = DatabaseManager.shared.posForOutput(output),
-           pos.hasPrefix("other/") { return }
-        if let pos = DatabaseManager.shared.posForOutput(output),
-           pos != "other",
-           DatabaseManager.shared.lcidForOutput(output) != nil { return }
+        let known = DatabaseManager.shared.classificationForOutput(output)
+        if let pos = known.pos {
+            if pos.hasPrefix("other/") { return }
+            if pos != "other", known.lcid != nil { return }
+        }
         Task { @MainActor in
             guard let c = AzooKeyPOSClassifier.classify(
                 output: output, reading: reading, converter: converter

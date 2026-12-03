@@ -285,15 +285,6 @@ extension InputHandler {
             )
         }
 
-        if let firstSource = built.layout.rows.first?.source {
-            switch firstSource {
-            case .hiraganaPreferred: lastInitialRowReason = .hiraganaPreferred
-            case .hiraganaBuiltin: lastInitialRowReason = .hiraganaBuiltin
-            default: lastInitialRowReason = .scoreOrder
-            }
-        } else {
-            lastInitialRowReason = .scoreOrder
-        }
         #if DEBUG
         recordCandidateBuildDiagnostics(
             trigger: trigger,

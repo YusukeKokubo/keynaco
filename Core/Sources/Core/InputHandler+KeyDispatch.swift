@@ -47,7 +47,8 @@ extension InputHandler {
                 modifiers: modifiers, candidate: candidate, client: client)
 
         case .functionKey:
-            return handleFunctionKeyIfNeeded(keyCode: keyCode, client: client)
+            let consumed = handleFunctionKey(keyCode: keyCode, client: client)
+            return (consumed, consumed ? .dismiss : .none)
 
         case .modeSwitch(let suppressEcho):
             return handleModeSwitchKey(keyCode: keyCode, suppressEcho: suppressEcho, client: client)
@@ -86,13 +87,6 @@ extension InputHandler {
         leftContextIMKCache = .invalidated
     }
 
-    private mutating func handleFunctionKeyIfNeeded(
-        keyCode: UInt16, client: TextInputClient
-    ) -> (consumed: Bool, candidateAction: CandidateAction) {
-        let consumed = handleFunctionKey(keyCode: keyCode, client: client)
-        return (consumed, consumed ? .dismiss : .none)
-    }
-
     private mutating func handleModeSwitchKey(
         keyCode: UInt16,
         suppressEcho: Bool,
@@ -100,7 +94,7 @@ extension InputHandler {
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
         if suppressEcho { return (true, .none) }
         if keyCode == KeyCode.eisu {
-            if state.isComposing { commitComposition(client: client, trigger: .modeSwitch) }
+            if state.isComposing { commitComposition(client: client) }
             isAsciiMode = true
         } else {
             isAsciiMode = false
@@ -136,7 +130,7 @@ extension InputHandler {
                 resetContextOnEnter()
                 return (false, .none)
             }
-            commitComposition(client: client, trigger: .enter)
+            commitComposition(client: client)
             return (true, .dismiss)
         case .escape:
             return doEscape(client: client)

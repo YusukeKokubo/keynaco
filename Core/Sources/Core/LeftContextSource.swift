@@ -37,7 +37,7 @@ import Foundation
 // - キャッシュ location 一致かつ `before` 非空 → `imkBefore` に採用
 // - キャッシュあり location 不一致 or `before` 空 → `cache.snapshot = nil`
 //
-// その他キャッシュ nil: `activateServer`、`commitComposition`（`resetCache`）。
+// その他キャッシュ nil: `activateServer`、`commitComposition`（`.empty` に戻す）。
 // `invalidated` の set 一覧は `InputHandler` の `leftContextIMKCache` doc 参照。
 //
 // ## サンドボックス（DebugSocketServer）
@@ -150,10 +150,6 @@ public enum LeftContextSource {
                 cache = .valid(newSnapshot)
             }
         }
-    }
-
-    public static func resetCache(_ cache: inout LeftContextIMKCache) {
-        cache = .empty
     }
 
     /// サンドボックス: `documentBefore` を IMK `before` 相当として結合。`override` 指定時は resolver を通さない。

@@ -10,10 +10,6 @@ public enum LogTimestamp {
         iso8601String(from: Date(timeIntervalSince1970: Double(ms) / 1000))
     }
 
-    public static func iso8601(fromUnixSec sec: Int) -> String {
-        iso8601String(from: Date(timeIntervalSince1970: Double(sec)))
-    }
-
     public static func iso8601String(from date: Date) -> String {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

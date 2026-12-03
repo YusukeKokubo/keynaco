@@ -4,7 +4,6 @@ import AppKit
 public struct LastConfirmedContext: Equatable {
     public let input: String
     public let output: String
-    public let fullReading: String?
 }
 
 /// 入力処理の本体。IMK・UI に依存しない純粋なロジック。
@@ -70,8 +69,6 @@ public struct InputHandler {
     public var sessionTracker = InputSessionTracker()
     /// 操作中に溜まったホスト向けの記録。`InputEngine` が操作のたびに取り出して空にする。
     public internal(set) var effects = InputEffects()
-    /// 直近 `assembleCandidateList` で決定した初期行の理由。divergence log に `rawValue` で付与する。
-    var lastInitialRowReason: InitialRowReason = .scoreOrder
     /// 左文脈の解決結果。`LeftContextSource` で組み立て、`InputController` / サンドボックスが各 keyDown 前に設定。
     public var leftContext: LeftContext = .empty
     /// IMK surrounding キャッシュ。`.invalidated` は `LeftContextSource.applyPostKeyDown` が `.empty` に遷移させる。
@@ -84,9 +81,6 @@ public struct InputHandler {
     public var committedHistory: [String] = []
     /// Zenzai 左文脈用。確定語ごとに加算（上限 50 字）。`leftContext.sessionBuffer` の素材 — 詳細は `LeftContextSource` MARK。
     public var sessionTextBuffer: String = ""
-    var lastCommittedOutput: String? {
-        committedHistory.last
-    }
     public mutating func pushCommitted(_ text: String) {
         if InputHandler.sentenceTerminators.contains(text) {
             committedHistory.removeAll()
@@ -120,8 +114,7 @@ public struct InputHandler {
     // MARK: - 公開インターフェース（`handle` は InputHandler+KeyDispatch.swift）
 
     /// 未確定テキストを確定する。candidate に明示的な選択がある場合はそちらを確定する。
-    /// - Parameter trigger: 呼び出し元の確定経路（`CommitTrigger`）
-    public mutating func commitComposition(client: TextInputClient, candidate: CandidateContext = .hidden, trigger: CommitTrigger = .enter) {
+    public mutating func commitComposition(client: TextInputClient, candidate: CandidateContext = .hidden) {
         guard state.isComposing else { return }
         azooKeyConverter.latencyStats.recordConfirmation(selectionDepth: candidate.isVisible ? candidate.selectedRow : nil)
         let inputKey = state.finalizedText
@@ -214,8 +207,6 @@ public struct InputHandler {
             candidates: candidatesTop,
             leftContext: leftContext.azooKeyValue,
             confirmedSource: confirmedSource,
-            initialRow: 0,
-            initialRowReason: lastInitialRowReason.rawValue,
             scoredSources: scoredSources
         )
     }
@@ -235,7 +226,6 @@ public struct InputHandler {
     public mutating func commitText(
         text: String,
         skipHistory: Bool = false,
-        fullReading: String? = nil,
         client: TextInputClient
     ) {
         let isPunctuation = InputHandler.readingPunctuations.contains(text)
@@ -246,8 +236,7 @@ public struct InputHandler {
         }
         lastConfirmedContext = LastConfirmedContext(
             input: state.finalizedText,
-            output: text,
-            fullReading: fullReading
+            output: text
         )
         if !text.isEmpty {
             effects.commits.append(CommittedWord(output: text, reading: state.finalizedText))
@@ -340,8 +329,7 @@ public struct InputHandler {
         if !handled, let ctx = lastConfirmedContext {
             db.penalizeAll(
                 input: ctx.input,
-                output: ctx.output,
-                fullReading: ctx.fullReading
+                output: ctx.output
             )
             lastConfirmedContext = nil
             effects.penalized = true

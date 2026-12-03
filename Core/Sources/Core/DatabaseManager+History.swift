@@ -137,16 +137,6 @@ extension DatabaseManager {
         }
     }
 
-    /// `output` がすでに分類済みなら pos を返す。未分類または未登録なら nil。
-    public func posForOutput(_ output: String) -> String? {
-        classificationForOutput(output).pos
-    }
-
-    /// `output` に対応する履歴行の代表 `lcid` を返す。未設定なら nil。
-    public func lcidForOutput(_ output: String) -> Int? {
-        classificationForOutput(output).lcid
-    }
-
     /// `output` に対応する全履歴行の pos / lcid を更新する。`nil` のフィールドは既存値を維持。
     public func updatePOSClassification(output: String, pos: String?, lcid: Int?) {
         guard pos != nil || lcid != nil else { return }
@@ -432,12 +422,6 @@ extension DatabaseManager {
             return trimmed.isEmpty ? nil : trimmed
         }
         return nil
-    }
-
-    /// - Warning: PLAN260710a で自動判定入口は廃止。trim 実行用は `applyTrailingParticleTrim`。
-    ///   既存テスト互換のため残す。
-    static func trimTrailingParticle(_ s: String) -> String? {
-        applyTrailingParticleTrim(s)
     }
 
     /// `output` が `reading` の真の prefix（reading が output で始まり長い）のとき true。
