@@ -1,5 +1,6 @@
 import XCTest
 @testable import KeynacoCore
+@testable import KeynacoTestSupport
 
 final class RomajiConverterTests: XCTestCase {
 
@@ -8,6 +9,24 @@ final class RomajiConverterTests: XCTestCase {
         let result = RomajiConverter.convert(input)
         XCTAssertEqual(result.converted, converted, "converted mismatch for \"\(input)\"", file: file, line: line)
         XCTAssertEqual(result.pending, pending, "pending mismatch for \"\(input)\"", file: file, line: line)
+        assertTypedKeyByKey(input, converted: converted, pending: pending, file: file, line: line)
+    }
+
+    /// IME には 1 キーずつ届くので、同じ入力を InputHandler に 1 打鍵ずつ流しても同じ組成になることを確かめる。
+    /// 文字列をまとめて変換するだけでは、打鍵ごとの経路（英単語扱い等）での退行を見逃す（`kq` → `kqka` の実例）。
+    private func assertTypedKeyByKey(_ input: String, converted: String, pending: String,
+                                     file: StaticString, line: UInt) {
+        guard input.allSatisfy({ ("a"..."z").contains($0) || $0 == "-" }) else { return }
+        var handler = InputHandler(db: DatabaseManager(inMemory: true))
+        let client = MockTextClient()
+        for c in input {
+            _ = handler.handle(keyCode: 0, characters: String(c), baseCharacters: String(c),
+                               modifiers: [], client: client)
+        }
+        XCTAssertEqual(handler.state.composedHiragana, converted,
+                       "key-by-key composed mismatch for \"\(input)\"", file: file, line: line)
+        XCTAssertEqual(handler.state.pendingRomaji, pending,
+                       "key-by-key pending mismatch for \"\(input)\"", file: file, line: line)
     }
 
     // MARK: - 基本的な変換

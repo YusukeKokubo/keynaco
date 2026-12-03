@@ -110,6 +110,7 @@ Instruments は IME では実用的でない（UI にフォーカスが奪われ
 
 - **`nn` は両方の `n` を消費して `ん`**。`hiddenPendingN`（非表示 pending `n`）は不採用（[`docs/rejected.md` R-1](docs/rejected.md)）。
 - **表記 ≠ 打鍵列**: Web の Hepburn 表記（例: こんにゃくの英字 `konnyaku`）と、IME への打鍵を 1 文字ずつ分解した結果は別物。
+- **ローマ字のテストは `RomajiConverterTests.assertConvert` に足す**: まとめて変換した結果と、InputHandler に 1 キーずつ流した組成の両方を照合する（打鍵経路だけで起きる退行を拾うため）。
 - **変更・説明前に trace する**: `konnyaku` → `k+o=こ` / `n+n=ん` / `y+a=や` / `k+u=く` → **こんやく**（婚約）。この反例を壊さない。
 - **やってはいけない**: 特定 OS/製品 IME の挙動を未検証で断定する、表記から打鍵結果を推論する、Converter の `pending` 実装を「IME の内部状態」と述べる。
 
