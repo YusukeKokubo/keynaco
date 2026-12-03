@@ -47,12 +47,12 @@ class InputHandlerTestCase: XCTestCase {
         base: String? = nil,
         modifiers: NSEvent.ModifierFlags = [],
         candidateVisible: Bool = false,
-        selectedRow: Int = 0,
+        selectedRow: Int? = nil,
         selectedText: String? = nil
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
-        let ctx = CandidateContext(isVisible: candidateVisible, selectedRow: selectedRow, selectedText: selectedText)
+        if candidateVisible { arrangePanel(selectedRow: selectedRow, selectedText: selectedText, explicit: nil) }
         let result = handler.handle(keyCode: 0, characters: chars, baseCharacters: base ?? chars,
-                                    modifiers: modifiers, candidate: ctx, client: client)
+                                    modifiers: modifiers, client: client)
         if result.consumed { applyCandidateAction(result.candidateAction) } // 本番は未消費でも apply するが、ここでは不変なら省略可
         return result
     }
@@ -62,15 +62,52 @@ class InputHandlerTestCase: XCTestCase {
         keyCode: UInt16,
         modifiers: NSEvent.ModifierFlags = [],
         candidateVisible: Bool = false,
-        selectedRow: Int = 0,
+        selectedRow: Int? = nil,
         selectedText: String? = nil,
-        isExplicitlySelected: Bool = false
+        isExplicitlySelected: Bool? = nil
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
-        let ctx = CandidateContext(isVisible: candidateVisible, selectedRow: selectedRow, selectedText: selectedText, isExplicitlySelected: isExplicitlySelected)
+        if candidateVisible {
+            arrangePanel(selectedRow: selectedRow, selectedText: selectedText, explicit: isExplicitlySelected)
+        }
         let result = handler.handle(keyCode: keyCode, characters: nil, baseCharacters: nil,
-                                    modifiers: modifiers, candidate: ctx, client: client)
+                                    modifiers: modifiers, client: client)
         if result.consumed { applyCandidateAction(result.candidateAction) }
         return result
+    }
+
+    /// 候補パネルが出とる状態に `candidateSession` を整える。指定した項目だけ上書きし、
+    /// 既に出とる候補列・選択行・明示選択はそのまま残す（足りん行だけ埋める）。
+    func arrangePanel(
+        selectedRow: Int?,
+        selectedText: String?,
+        explicit: Bool?,
+        sources: [ScoredCandidate.Source] = []
+    ) {
+        var session = handler.candidateSession
+        let row = selectedRow ?? (session.isVisible ? session.selectedRow : 0)
+        var rows = session.isVisible ? session.candidates : []
+        while rows.count <= max(row, sources.count - 1) { rows.append("候補\(rows.count)") }
+        if let selectedText { rows[row] = selectedText }
+        if !(session.isVisible && session.candidates == rows) {
+            let wasExplicit = session.isVisible && session.isExplicitlySelected
+            session.apply(.show(candidates: rows, fixedEnd: 0))
+            session.isExplicitlySelected = wasExplicit
+        }
+        if !sources.isEmpty { session.candidateSources = sources }
+        session.selectedRow = row
+        if let explicit { session.isExplicitlySelected = explicit }
+        handler.candidateSession = session
+    }
+
+    /// `ctx` の見た目（表示中・選択行・選択テキスト・明示選択）に `candidateSession` を合わせる。非表示なら触らない。
+    func arrange(_ ctx: CandidateContext) {
+        guard ctx.isVisible else { return }
+        arrangePanel(
+            selectedRow: ctx.selectedRow,
+            selectedText: ctx.selectedText,
+            explicit: ctx.isExplicitlySelected,
+            sources: ctx.candidateSources
+        )
     }
 
     func typeRomaji(_ s: String) {
@@ -86,10 +123,10 @@ class InputHandlerTestCase: XCTestCase {
         modifiers: NSEvent.ModifierFlags = [],
         candidate: CandidateContext? = nil
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
-        let ctx = candidate ?? handler.candidateSession.makeContext()
+        if let candidate { arrange(candidate) }
         let result = handler.handle(
             keyCode: keyCode, characters: characters, baseCharacters: baseCharacters,
-            modifiers: modifiers, candidate: ctx, client: client
+            modifiers: modifiers, client: client
         )
         if result.consumed { applyCandidateAction(result.candidateAction) }
         return result

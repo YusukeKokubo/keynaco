@@ -8,6 +8,7 @@ final class InputHandlerSessionRecordTests: InputHandlerTestCase {
 
     func testPendingSessionRecordSetAfterEnterWithoutCandidate() {
         typeRomaji("kanzi")
+        applyCandidateAction(.dismiss)
         press(keyCode: KeyCode.enter)
         XCTAssertNotNil(handler.pendingSessionRecord, "候補なし Enter 後に pendingSessionRecord がセットされるはず")
         XCTAssertEqual(handler.pendingSessionRecord?.reading, "かんじ")

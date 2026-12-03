@@ -13,6 +13,7 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
     func testHistoryRecordedAfterEnterConfirmation() {
         type(chars: "a", base: "a")
         type(chars: "i", base: "i")
+        applyCandidateAction(.dismiss)  // 候補を選ばずひらがなのまま確定する
         press(keyCode: 36)  // Enter → 確定
         let hist = handler.db.exactOutputs(reading: "あい")
         XCTAssertTrue(hist.contains("あい"), "HiraganaPreferred 外のひらがな確定は履歴に記録する")

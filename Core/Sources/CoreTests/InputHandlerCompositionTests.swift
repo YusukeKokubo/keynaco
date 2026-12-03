@@ -81,6 +81,7 @@ final class InputHandlerCompositionTests: InputHandlerTestCase {
         XCTAssertTrue(handler.candidateSession.isVisible)
         type(chars: "b", base: "b")
         XCTAssertEqual(client.markedText, "かんじb")
+        applyCandidateAction(.dismiss)  // 候補窓が出とらん状態の Enter（出とるときは次のテストの WYSIWYG）
         press(keyCode: KeyCode.enter)
         XCTAssertEqual(client.inserted.last, "かんじb")
     }

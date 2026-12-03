@@ -29,7 +29,6 @@ final class InputHandlerNumericReadingTests: XCTestCase {
                 characters: String(c),
                 baseCharacters: String(c),
                 modifiers: [],
-                candidate: .hidden,
                 client: client
             )
             if r.consumed {
@@ -51,7 +50,6 @@ final class InputHandlerNumericReadingTests: XCTestCase {
                 characters: String(c),
                 baseCharacters: String(c),
                 modifiers: [],
-                candidate: .hidden,
                 client: client
             )
         }

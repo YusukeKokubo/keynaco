@@ -27,13 +27,11 @@ final class InputHandlerBackspaceTests: InputHandlerTestCase {
     func testBackspaceRebuildUsesWhileTypingTrigger() {
         typeRomaji("kanzi")
         applyCandidateAction(handler.buildCandidateList(trigger: .explicit))
+        applyCandidateAction(.selectNext)
 
         let (_, action) = handler.handle(
             keyCode: KeyCode.backspace, characters: nil, baseCharacters: nil,
             modifiers: [],
-            candidate: CandidateContext(isVisible: true, selectedRow: 1,
-                                        selectedText: nil,
-                                        isExplicitlySelected: true),
             client: client
         )
         guard let payload = action.showPayload else {

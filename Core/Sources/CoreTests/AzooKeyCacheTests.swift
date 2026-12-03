@@ -58,16 +58,14 @@ final class AzooKeyCacheTests: XCTestCase {
         handler.applyCandidateAction(result.candidateAction, client: client)
     }
 
-    func press(keyCode: UInt16, candidateVisible: Bool = false) {
-        let ctx = CandidateContext(isVisible: candidateVisible, selectedRow: 0, selectedText: nil)
+    func press(keyCode: UInt16) {
         postHandle(handler.handle(keyCode: keyCode, characters: nil, baseCharacters: nil,
-                                  modifiers: [], candidate: ctx, client: client))
+                                  modifiers: [], client: client))
     }
 
     func type(chars: String) {
-        let ctx = CandidateContext(isVisible: false, selectedRow: 0, selectedText: nil)
         postHandle(handler.handle(keyCode: 0, characters: chars, baseCharacters: chars,
-                                  modifiers: [], candidate: ctx, client: client))
+                                  modifiers: [], client: client))
     }
 
     // MARK: - AzooKey 呼び出し回数
@@ -88,10 +86,9 @@ final class AzooKeyCacheTests: XCTestCase {
         type(chars: "i")  // composedHiragana = "かい" → buildCandidateList(whileTyping) → AzooKey 1回
         let countAfterInput = mock.requestCount
 
-        // ↓ キー（候補ウィンドウ表示中扱い）
-        let ctx = CandidateContext(isVisible: true, selectedRow: 0, selectedText: nil)
-        postHandle(handler.handle(keyCode: KeyCode.downArrow, characters: nil, baseCharacters: nil,
-                                  modifiers: [], candidate: ctx, client: client))
+        // ↓ キー（候補ウィンドウ表示中）
+        XCTAssertTrue(handler.candidateSession.isVisible)
+        press(keyCode: KeyCode.downArrow)
         XCTAssertEqual(mock.requestCount, countAfterInput,
                        "↓ キーで composedHiragana が変わらなければ AzooKey を再呼びしないはず")
     }

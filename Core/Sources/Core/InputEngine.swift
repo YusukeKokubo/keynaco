@@ -75,7 +75,6 @@ public final class InputEngine {
             characters: key.characters,
             baseCharacters: key.baseCharacters,
             modifiers: key.modifiers,
-            candidate: handler.candidateSession.makeContext(),
             client: recorder
         )
         let settled = scheduler.settleKeyDown(

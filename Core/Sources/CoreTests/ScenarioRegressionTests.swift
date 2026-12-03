@@ -48,7 +48,6 @@ final class ScenarioRegressionTests: InputHandlerTestCase {
                 characters: String(ch),
                 baseCharacters: String(ch),
                 modifiers: [],
-                candidate: .hidden,
                 client: c
             )
         }
@@ -59,20 +58,20 @@ final class ScenarioRegressionTests: InputHandlerTestCase {
             characters: nil,
             baseCharacters: nil,
             modifiers: [],
-            candidate: .hidden,
             client: c
         )
         guard case .show = spaceAction else {
             XCTFail("Space で .show を返すはず: \(spaceAction)")
             return
         }
+        h.applyCandidateAction(spaceAction, client: c)
+        XCTAssertEqual(h.candidateSession.selectedText, "漢字")
 
         _ = h.handle(
             keyCode: KeyCode.enter,
             characters: nil,
             baseCharacters: nil,
             modifiers: [],
-            candidate: CandidateContext(isVisible: true, selectedRow: 0, selectedText: "漢字"),
             client: c
         )
         XCTAssertEqual(c.inserted.joined(), "漢字")

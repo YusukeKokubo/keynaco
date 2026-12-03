@@ -58,7 +58,7 @@ final class InputHandlerNumberTests: XCTestCase {
 
         for c in "1234" {
             _ = h.handle(keyCode: 0, characters: String(c), baseCharacters: String(c),
-                         modifiers: [], candidate: .hidden, client: client)
+                         modifiers: [], client: client)
         }
         let action = h.buildCandidateList(trigger: .whileTyping)
         guard let payload = action.showPayload else {
@@ -76,15 +76,18 @@ final class InputHandlerNumberTests: XCTestCase {
 
         for c in "1234" {
             let r = handler.handle(keyCode: 0, characters: String(c), baseCharacters: String(c),
-                                   modifiers: [], candidate: .hidden, client: client)
+                                   modifiers: [], client: client)
             if r.consumed {
                 handler.applyCandidateAction(r.candidateAction, client: client)
             }
         }
         // "１２３４" を選択確定
-        let ctx = CandidateContext(isVisible: true, selectedRow: 2, selectedText: "１２３４")
+        guard let row = handler.candidateSession.candidates.firstIndex(of: "１２３４") else {
+            return XCTFail("１２３４ が候補にあるはず: \(handler.candidateSession.candidates)")
+        }
+        handler.candidateSession.selectedRow = row
         let enter = handler.handle(keyCode: KeyCode.enter, characters: nil, baseCharacters: nil,
-                                   modifiers: [], candidate: ctx, client: client)
+                                   modifiers: [], client: client)
         if enter.consumed {
             handler.applyCandidateAction(enter.candidateAction, client: client)
         }
@@ -95,7 +98,7 @@ final class InputHandlerNumberTests: XCTestCase {
         let client2 = MockTextClient()
         for c in "1234" {
             _ = handler2.handle(keyCode: 0, characters: String(c), baseCharacters: String(c),
-                                modifiers: [], candidate: .hidden, client: client2)
+                                modifiers: [], client: client2)
         }
         let action = handler2.buildCandidateList(trigger: .whileTyping)
         guard let payload = action.showPayload else {

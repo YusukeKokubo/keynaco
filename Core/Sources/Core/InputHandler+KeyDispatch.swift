@@ -9,9 +9,10 @@ extension InputHandler {
         characters: String?,
         baseCharacters: String?,
         modifiers: NSEvent.ModifierFlags,
-        candidate: CandidateContext,
         client: TextInputClient
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
+        // キー処理前の候補パネル。分岐中に session が書き換わっても、判断はこの時点の見た目で行う。
+        let candidate = candidateSession.makeContext()
         clearPendingAzooKeyReading()
         let isBackspace = keyCode == KeyCode.backspace || characters == "\u{08}"
         clearLastConfirmedContextUnlessBackspace(isBackspace: isBackspace)

@@ -426,8 +426,9 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
             isExplicitlySelected: true,
             candidateSources: [.historyExact, .historyPrefix]
         )
+        arrange(ctx)
         let (_, action) = handler.handle(keyCode: KeyCode.backspace, characters: nil, baseCharacters: nil,
-                                          modifiers: .shift, candidate: ctx, client: client)
+                                          modifiers: .shift, client: client)
         guard case .deleteSelected = action else {
             XCTFail("history source の Shift+Delete は .deleteSelected を返すはず: \(action)"); return
         }
@@ -440,8 +441,9 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
             isExplicitlySelected: true,
             candidateSources: [.azooKey(rank: 0), .azooKey(rank: 1)]
         )
+        arrange(ctx)
         let (_, action) = handler.handle(keyCode: KeyCode.backspace, characters: nil, baseCharacters: nil,
-                                          modifiers: .shift, candidate: ctx, client: client)
+                                          modifiers: .shift, client: client)
         guard case .none = action else {
             XCTFail("辞書 source の Shift+Delete は .none を返すはず: \(action)"); return
         }
@@ -503,9 +505,10 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
             isExplicitlySelected: true,
             candidateSources: payload.candidateSources
         )
+        arrange(ctx)
         let (_, action) = handler.handle(
             keyCode: KeyCode.backspace, characters: nil, baseCharacters: nil,
-            modifiers: .shift, candidate: ctx, client: client
+            modifiers: .shift, client: client
         )
         guard case .none = action else {
             XCTFail("ユーザー辞書行の Shift+Delete は .none を返すはず: \(action)"); return
