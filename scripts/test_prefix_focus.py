@@ -129,7 +129,7 @@ def run_focus_checks(sock: socket.socket, buf: bytearray) -> int:
         # ── 形容詞（閾値 3） ────────────────────────────────────
         # おいしい (4m): 2m で弾かれ、3m でフォーカス
         ("adj  おいしい   2m  no-focus", "おいしい", "おいしい", "oi",     "おい",     False),
-        ("adj  おいしい   3m  focus",    "おいしい", "おいしい", "oishi",  "おいしい", True),
+        ("adj  おいしい   3m  focus",    "おいしい", "おいしい", "oishi",  "おいし",   True),
         # 面白い (5m): 2m で弾かれ、3m でフォーカス
         ("adj  面白い     2m  no-focus", "面白い",   "おもしろい", "omo",    "おも",     False),
         ("adj  面白い     3m  focus",    "面白い",   "おもしろい", "omoshi", "おもし",   True),
