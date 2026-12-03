@@ -32,15 +32,8 @@ final class DebugSocketServer: @unchecked Sendable {
     /// `set_left_context` で明示指定した左コンテキスト。nil なら `mockClient.documentBefore` から自動計算。
     var debugLeftContextOverride: String? = nil
 
-    /// `deinit` から参照するため `nonisolated(unsafe)`。書き込みは MainActor のみ。
-    nonisolated(unsafe) var snapshotURL: URL?
-
     private init() {
         engine.handler.deferAzooKeyWhileTyping = true
-    }
-
-    deinit {
-        Self.removeSnapshotArtifacts(baseURL: snapshotURL)
     }
 
     func start() {
@@ -759,11 +752,9 @@ final class DebugSocketServer: @unchecked Sendable {
     ]
 
     static let knownCommandKeys: Set<String> = [
-        "reset", "state", "get_log", "annotate", "stats",
-        "set_latency_label", "read_latency_log",
+        "reset", "state", "get_log", "annotate",
         "wait_until", "wait_azoo_key", "assert_eventually", "seed_history",
         "set_surrounding", "set_left_context",
-        "benchmark",
         "test_suite", "sequence", "type_string", "key", "keyCode", "lint_suite",
         "capture", "vars", "schema", "with_examples", "explain",
     ]
@@ -1019,16 +1010,9 @@ final class DebugSocketServer: @unchecked Sendable {
         if cmd["assert_eventually"] is [String: Any] { return handleAssertEventually(cmd: cmd) }
         if cmd["wait_azoo_key"] != nil { return await handleWaitAzooKeyAsync(cmd: cmd) }
         if cmd["seed_history"] is [String: Any] { return handleSeedHistory(cmd: cmd) }
-        if cmd["query_pos"] is [Any] { return handleQueryPos(cmd: cmd) }
-        if cmd["pos_availability"] != nil { return handlePosAvailability(cmd: cmd) }
         if cmd["pos_backfill"] != nil { return handlePosBackfill(cmd: cmd) }
-        if cmd["stats"] != nil { return handleStats(cmd: cmd) }
-        if cmd["diagnostics"] != nil { return handleDiagnostics(cmd: cmd) }
-        if cmd.keys.contains("set_latency_label") { return handleSetLatencyLabel(cmd: cmd) }
-        if cmd["read_latency_log"] != nil { return handleReadLatencyLog(cmd: cmd) }
         if cmd["set_surrounding"] is [String: Any] { return handleSetSurrounding(cmd: cmd) }
         if cmd["set_left_context"] is String { return handleSetLeftContext(cmd: cmd) }
-        if cmd["benchmark"] is [String: Any] { return await handleBenchmarkAsync(cmd: cmd) }
         if cmd["test_suite"] is [[String: Any]] { return await handleTestSuite(cmd: cmd) }
         if cmd["sequence"] is [[String: Any]] { return await handleSequence(cmd: cmd) }
         if cmd["type_string"] is String { return await handleTypeString(cmd: cmd) }
@@ -1065,14 +1049,12 @@ final class DebugSocketServer: @unchecked Sendable {
             ),
             "pendingAzooKey":     engine.scheduler.hasPendingWork,
         ]
-        if let footer = AzooKeyFooterStatus.resolve(
+        if CandidatePanelModel.isAzooKeyFetching(
             session: engine.handler.candidateSession,
-            isAzooKeyPending: AzooKeyFooterStatus.isAzooKeyPending(
-                pendingReading: engine.handler.pendingAzooKeyReading,
-                schedulerPending: engine.scheduler.hasPendingWork
-            )
+            pendingReading: engine.handler.pendingAzooKeyReading,
+            schedulerPending: engine.scheduler.hasPendingWork
         ) {
-            dict["azooKeyFooter"] = footer.rawValue
+            dict["azooKeyFooter"] = "fetching"
         }
         if let st = snap.selectedText { dict["selectedText"] = st }
         if let build = snap.candidateBuild {
@@ -1133,20 +1115,6 @@ final class DebugSocketServer: @unchecked Sendable {
     /// `makeResponse` / キー処理前に `engine.handler.leftContext` を最新化する。
     func syncLeftSideContext() {
         engine.handler.leftContext = debugLeftContext()
-    }
-
-    private func updateMockMarkedText() {
-        let session = engine.handler.candidateSession
-        let text = MarkedTextSync.resolve(
-            isBracketMode: engine.handler.isBracketMode,
-            candidateVisible: session.isVisible,
-            isExplicitlySelected: session.isExplicitlySelected,
-            composedHiragana: engine.handler.state.composedHiragana,
-            pendingRomaji: engine.handler.state.pendingRomaji,
-            composingText: engine.handler.state.composingText,
-            selectedCandidate: session.selectedText
-        )
-        mockClient.setMarkedText(text, selectionRange: NSRange(location: text.count, length: 0))
     }
 }
 

@@ -204,7 +204,7 @@ final class CandidateWindow: NSPanel {
             if let current = self.model,
                current.selectedRow == model.selectedRow,
                current.candidates == model.candidates,
-               current.azooKeyFooter == model.azooKeyFooter {
+               current.isAzooKeyFetching == model.isAzooKeyFetching {
                 return
             }
             self.model = model
@@ -223,7 +223,7 @@ final class CandidateWindow: NSPanel {
     }
 
     private func syncSpinner(from model: CandidatePanelModel) {
-        if model.azooKeyFooter == .fetching {
+        if model.isAzooKeyFetching {
             progressIndicator.startAnimation(nil)
         } else {
             progressIndicator.stopAnimation(nil)

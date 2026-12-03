@@ -4,11 +4,24 @@ import KeynacoCore
 /// `CandidateSession` から導出する候補パネル描画用 view model。mutable 状態は持たない。
 struct CandidatePanelModel: Equatable {
     let session: CandidateSession
-    let azooKeyFooter: AzooKeyFooterStatus?
+    /// AzooKey 候補の取得待ち（パネルのスピナー表示）。
+    let isAzooKeyFetching: Bool
 
-    init(session: CandidateSession, azooKeyFooter: AzooKeyFooterStatus? = nil) {
+    init(session: CandidateSession, isAzooKeyFetching: Bool = false) {
         self.session = session
-        self.azooKeyFooter = azooKeyFooter
+        self.isAzooKeyFetching = isAzooKeyFetching
+    }
+
+    /// 候補表示中（括弧モード除く）かつ AzooKey 取得待ちならスピナーを出す。
+    /// `hasPendingWork` または `pendingAzooKeyReading` が非 nil なら取得待ち。
+    /// 非同期完了時に `pendingAzooKeyReading` をクリアすること（`InputController+AzooKeyAsync`）。
+    static func isAzooKeyFetching(
+        session: CandidateSession,
+        pendingReading: String?,
+        schedulerPending: Bool
+    ) -> Bool {
+        guard session.isVisible, !session.isBracketMode else { return false }
+        return schedulerPending || pendingReading != nil
     }
 
     var candidates: [String] { session.candidates }

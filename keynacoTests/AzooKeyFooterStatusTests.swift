@@ -2,7 +2,7 @@ import XCTest
 @testable import keynaco
 import KeynacoCore
 
-final class AzooKeyFooterStatusTests: XCTestCase {
+final class AzooKeyFetchingTests: XCTestCase {
 
     private func session(candidates: [String] = [], bracketMode: Bool = false) -> CandidateSession {
         var s = CandidateSession()
@@ -14,70 +14,31 @@ final class AzooKeyFooterStatusTests: XCTestCase {
         return s
     }
 
+    private func fetching(_ s: CandidateSession, reading: String? = nil, scheduler: Bool = false) -> Bool {
+        CandidatePanelModel.isAzooKeyFetching(session: s, pendingReading: reading, schedulerPending: scheduler)
+    }
+
     func testHiddenWhenNotVisible() {
-        let s = session(candidates: [])
-        XCTAssertNil(AzooKeyFooterStatus.resolve(session: s, isAzooKeyPending: false))
+        XCTAssertFalse(fetching(session(candidates: [])))
     }
 
     func testHiddenInBracketMode() {
-        let s = session(candidates: ["(", ")"], bracketMode: true)
-        XCTAssertNil(AzooKeyFooterStatus.resolve(session: s, isAzooKeyPending: false))
+        XCTAssertFalse(fetching(session(candidates: ["(", ")"], bracketMode: true), scheduler: true))
     }
 
     func testHiddenWhenIdle() {
-        let s = session(candidates: ["かんじ", "漢字"])
-        XCTAssertNil(AzooKeyFooterStatus.resolve(session: s, isAzooKeyPending: false))
+        XCTAssertFalse(fetching(session(candidates: ["かんじ", "漢字"])))
     }
 
-    func testFetchingWhenPending() {
-        let s = session(candidates: ["かんじ", "カンジ"])
-        XCTAssertEqual(
-            AzooKeyFooterStatus.resolve(session: s, isAzooKeyPending: true),
-            .fetching
-        )
+    func testFetchingBeforeSchedulerStarts() {
+        XCTAssertTrue(fetching(session(candidates: ["かんじ", "カンジ"]), reading: "かんじ"))
     }
 
-    func testIsAzooKeyPendingBeforeSchedulerStarts() {
-        let s = session(candidates: ["かんじ", "カンジ"])
-        XCTAssertTrue(
-            AzooKeyFooterStatus.isAzooKeyPending(pendingReading: "かんじ", schedulerPending: false)
-        )
-        XCTAssertEqual(
-            AzooKeyFooterStatus.resolve(
-                session: s,
-                isAzooKeyPending: AzooKeyFooterStatus.isAzooKeyPending(
-                    pendingReading: "かんじ",
-                    schedulerPending: false
-                )
-            ),
-            .fetching
-        )
+    func testFetchingWithProvisionalCandidates() {
+        XCTAssertTrue(fetching(session(candidates: ["かん", "漢"]), reading: "かんじ"))
     }
 
-    func testIsAzooKeyPendingWithProvisionalCandidates() {
-        let s = session(candidates: ["かん", "漢"])
-        XCTAssertTrue(
-            AzooKeyFooterStatus.isAzooKeyPending(pendingReading: "かんじ", schedulerPending: false)
-        )
-        XCTAssertEqual(
-            AzooKeyFooterStatus.resolve(session: s, isAzooKeyPending: true),
-            .fetching
-        )
-    }
-
-    func testIsAzooKeyPendingFalseWhenIdle() {
-        XCTAssertFalse(
-            AzooKeyFooterStatus.isAzooKeyPending(pendingReading: nil, schedulerPending: false)
-        )
-    }
-
-    func testIsAzooKeyPendingWhenSchedulerHasWork() {
-        XCTAssertTrue(
-            AzooKeyFooterStatus.isAzooKeyPending(pendingReading: nil, schedulerPending: true)
-        )
-    }
-
-    func testRawValue() {
-        XCTAssertEqual(AzooKeyFooterStatus.fetching.rawValue, "fetching")
+    func testFetchingWhenSchedulerHasWork() {
+        XCTAssertTrue(fetching(session(candidates: ["かんじ", "カンジ"]), scheduler: true))
     }
 }

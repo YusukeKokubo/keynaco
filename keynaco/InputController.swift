@@ -142,12 +142,10 @@ class InputController: IMKInputController, @unchecked Sendable {
         let session = engine.handler.candidateSession
         return CandidatePanelModel(
             session: session,
-            azooKeyFooter: AzooKeyFooterStatus.resolve(
+            isAzooKeyFetching: CandidatePanelModel.isAzooKeyFetching(
                 session: session,
-                isAzooKeyPending: AzooKeyFooterStatus.isAzooKeyPending(
-                    pendingReading: engine.handler.pendingAzooKeyReading,
-                    schedulerPending: engine.scheduler.hasPendingWork
-                )
+                pendingReading: engine.handler.pendingAzooKeyReading,
+                schedulerPending: engine.scheduler.hasPendingWork
             )
         )
     }

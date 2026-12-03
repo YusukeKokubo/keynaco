@@ -59,44 +59,6 @@ final class IMKTextInputAdapter: TextInputClient, @unchecked Sendable {
         client?.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)
         return rect
     }
-
-    // マークドテキストなし（確定後）のカーソル位置を selectedRange から取得する
-    func cursorRectAtCursor() -> NSRect {
-        guard let c = client else { return .zero }
-        let sel = c.selectedRange()
-        guard sel.location != NSNotFound else { return .zero }
-        var rect = NSRect.zero
-        c.attributes(forCharacterIndex: sel.location, lineHeightRectangle: &rect)
-        return rect
-    }
-
-    func surroundingText(maxLength: Int = 200) -> (prefix: String, suffix: String) {
-        guard let c = client else { return ("", "") }
-        let sel = c.selectedRange()
-        guard sel.location != NSNotFound else { return ("", "") }
-        let prefixStart = max(0, sel.location - maxLength)
-        let prefixLength = sel.location - prefixStart
-        var prefixActual = NSRange()
-        let prefix = c.string(
-            from: NSRange(location: prefixStart, length: prefixLength),
-            actualRange: &prefixActual
-        ) ?? ""
-
-        let totalLength = c.length()
-        var suffix = ""
-        if totalLength != NSNotFound, totalLength >= sel.location + sel.length {
-            let suffixStart = sel.location + sel.length
-            let suffixLength = min(maxLength, totalLength - suffixStart)
-            if suffixLength > 0 {
-                var suffixActual = NSRange()
-                suffix = c.string(
-                    from: NSRange(location: suffixStart, length: suffixLength),
-                    actualRange: &suffixActual
-                ) ?? ""
-            }
-        }
-        return (prefix, suffix)
-    }
 }
 
 private extension NSRange {
