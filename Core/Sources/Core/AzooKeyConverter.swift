@@ -290,7 +290,7 @@ public final class AzooKeyConverter: @unchecked Sendable {
             options: options,
             cacheKey: key,
             inputLength: inputLength
-        )
+        ) ?? []
     }
 
     private func fetchCandidatesCheckingGeneration(
@@ -308,14 +308,15 @@ public final class AzooKeyConverter: @unchecked Sendable {
             return .success(Self.displayCandidates(from: cached, inputLength: inputLength))
         }
         guard generation == currentLiveGeneration() else { return .abortedBeforeFetch }
-        let candidates = performFetch(
+        guard let candidates = performFetch(
             hiragana: hiragana,
             leftSideContext: leftSideContext,
             richCandidates: richCandidates,
             options: options,
             cacheKey: key,
-            inputLength: inputLength
-        )
+            inputLength: inputLength,
+            isStale: { generation != self.currentLiveGeneration() }
+        ) else { return .abortedBeforeFetch }
         guard generation == currentLiveGeneration() else { return .wastedAfterFetch }
         return .success(candidates)
     }
@@ -326,8 +327,9 @@ public final class AzooKeyConverter: @unchecked Sendable {
         richCandidates: Bool,
         options: AzooKeyFetchOptions,
         cacheKey key: String,
-        inputLength: Int
-    ) -> [AzooKeyCandidate] {
+        inputLength: Int,
+        isStale: () -> Bool = { false }
+    ) -> [AzooKeyCandidate]? {
         var text = ComposingText()
         text.insertAtCursorPosition(hiragana, inputStyle: .direct)
         let convertOptions = makeOptions(
@@ -336,8 +338,14 @@ public final class AzooKeyConverter: @unchecked Sendable {
             inferenceLimit: options.zenzaiInferenceLimit
         )
         let lockRequestedAt = CFAbsoluteTimeGetCurrent()
-        return locked.withLock { c in
+        return locked.withLock { c -> [AzooKeyCandidate]? in
             let lockWaitMs = (CFAbsoluteTimeGetCurrent() - lockRequestedAt) * 1000
+            // lock 待ちの間に、同じキーを先に変換し終えた呼び出しがあればそれを使い、
+            // 読みが古くなっていれば変換せずに抜ける（`nil`）。
+            if let cached = cachedCandidates(for: key) {
+                return Self.displayCandidates(from: cached, inputLength: inputLength)
+            }
+            if isStale() { return nil }
             os_signpost(.begin, log: spLog, name: "requestCandidates", "%{public}s", hiragana)
             let t0 = CFAbsoluteTimeGetCurrent()
             let result = c.requestCandidates(text, options: convertOptions)
