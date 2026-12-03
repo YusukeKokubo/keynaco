@@ -14,7 +14,6 @@ struct CandidatePanelModel: Equatable {
 
     /// 候補表示中（括弧モード除く）かつ AzooKey 取得待ちならスピナーを出す。
     /// `hasPendingWork` または `pendingAzooKeyReading` が非 nil なら取得待ち。
-    /// 非同期完了時に `pendingAzooKeyReading` をクリアすること（`InputController+AzooKeyAsync`）。
     static func isAzooKeyFetching(
         session: CandidateSession,
         pendingReading: String?,

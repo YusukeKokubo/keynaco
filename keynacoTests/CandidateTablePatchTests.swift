@@ -45,11 +45,22 @@ final class CandidateTablePatchTests: XCTestCase {
         )
     }
 
-    private func panel(_ candidates: [String]) -> CandidatePanelSnapshot {
+    /// 候補テキストが同じでも Zenzai 順位（セルの「Z#」）が変われば、その行を描き直す。
+    func testZenzaiRankChangeReloadsRows() {
+        let old = panel(["漢字", "感じ"], apiOrder: ["漢字", "感じ"])
+        let new = panel(["漢字", "感じ"], apiOrder: ["感じ", "漢字"])
+        XCTAssertEqual(
+            CandidateTablePatchPlanner.plan(old: old, new: new),
+            .incremental(prefixLength: 2, removeTailCount: 0, insertTailCount: 0, reloadPrefixRows: [0, 1])
+        )
+    }
+
+    private func panel(_ candidates: [String], apiOrder: [String] = []) -> CandidatePanelSnapshot {
         var session = CandidateSession()
         session.apply(.show(
             rows: candidates.map { CandidateRow(text: $0, source: nil, trimsTrailingJoshi: false) },
-            fixedEnd: min(2, candidates.count)
+            fixedEnd: min(2, candidates.count),
+            azooKeyApiOrder: apiOrder
         ))
         return CandidatePanelSnapshot(model: CandidatePanelModel(session: session))
     }

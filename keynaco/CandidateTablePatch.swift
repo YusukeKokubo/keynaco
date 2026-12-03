@@ -7,6 +7,8 @@ struct CandidateRowSnapshot: Equatable {
     let isHistory: Bool
     let sectionLabel: String
     let showsSectionDivider: Bool
+    /// セルに出す「Z#」。Zenzai の順位だけが変わったときも行を描き直すため差分に含める。
+    var zenzaiRank: Int? = nil
 }
 
 /// `refreshInPlace` の差分判定用スナップショット。
@@ -27,7 +29,8 @@ struct CandidatePanelSnapshot: Equatable {
                 showsDelete: model.showsDeleteButton(at: row),
                 isHistory: model.isHistoryRow(row),
                 sectionLabel: model.sectionLabel(for: row),
-                showsSectionDivider: model.showsSectionDivider(at: row)
+                showsSectionDivider: model.showsSectionDivider(at: row),
+                zenzaiRank: model.zenzaiRank(for: row)
             )
         }
     }
