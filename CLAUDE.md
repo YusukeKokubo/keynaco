@@ -32,6 +32,7 @@ macOS 向け IME（Input Method Editor）。InputMethodKit + SQLite。
 
 | スクリプト | 用途 |
 |-----------|------|
+| `deploy.sh` | ビルド＋ `/Library/Input Methods` へインストール（`/deploy` の本体。`debug` 引数で Debug） |
 | `test_core.sh` | Core ユニットテスト（fast のみ、`KeynacoCoreTests`） |
 | `test_core_slow.sh` | Core 重いテストのみ（`KeynacoCoreSlowTests`、AzooKey 実機） |
 | `test_core_all.sh` | Core fast + slow 両方 |
@@ -44,7 +45,7 @@ macOS 向け IME（Input Method Editor）。InputMethodKit + SQLite。
 
 ## ビルド・インストール
 
-`/deploy` スキル（Claude Code 内）でビルドからインストールまで一括実行する。普段使いは Release（引数なし）、デバッグソケットを使う検証時だけ `/deploy debug`。Post-action でプロセス再起動しても `pgrep -x keynaco` が空のことがある。未起動なら `open "/Library/Input Methods/keynaco.app"` または日本語入力ソースへ切替。手動でビルドのみ行う場合:
+`/deploy`（中身は `scripts/deploy.sh`）でビルドからインストールまで一括実行する。普段使いは Release（引数なし）、デバッグソケットを使う検証時だけ `/deploy debug`。インストールは `KEYNACO_INSTALL=YES` のビルドでだけ scheme の post-action が行うため、下の素の `xcodebuild build` や `xcodebuild test` は普段使いの IME に触らない。ビルドのみ行う場合:
 
 ```bash
 xcodebuild build -scheme keynaco -destination "platform=macOS" \

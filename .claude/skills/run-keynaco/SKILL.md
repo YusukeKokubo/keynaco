@@ -9,7 +9,7 @@ description: |
 # keynaco の起動と動作確認
 
 keynaco は macOS の IME（Input Method Editor）。通常のアプリと異なりシステムに登録して動く。
-ビルド後の post-action が `/Library/Input Methods/` にインストール・プロセス再起動まで行う。
+`scripts/deploy.sh` が `/Library/Input Methods/` へのインストール・プロセス再起動まで行う（素の `xcodebuild` はインストールしない）。
 動作確認は `scripts/debug_ime.py` またはこのスキルの `smoke.py` でデバッグソケット経由で行う。
 
 ## ビルド＆インストール（`/deploy debug` と同等）
@@ -17,13 +17,10 @@ keynaco は macOS の IME（Input Method Editor）。通常のアプリと異な
 デバッグソケットでの動作確認には Debug ビルドが必要。普段使いは Release（`/deploy`）なので、確認が終わったら `/deploy` で戻す。
 
 ```bash
-xcodebuild build -scheme keynaco -configuration Debug \
-  CODE_SIGN_STYLE=Manual \
-  CODE_SIGN_IDENTITY="-" \
-  CODE_SIGNING_REQUIRED=NO
+./scripts/deploy.sh debug
 ```
 
-`** BUILD SUCCEEDED **` が出ればインストールまで完了している。
+`installed Debug (<commit>), pid <pid>` が出ればインストールまで完了している。
 
 **初回のみ ACL 設定が必要**（一度だけ）:
 ```bash

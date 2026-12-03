@@ -28,13 +28,11 @@ git -C keynaco/Resources/zenz-v3.2-small-gguf lfs pull
 
 ## ビルド・インストール
 
-Xcode プロジェクトを開いて Run すれば `/Library/Input Methods/keynaco.app` にインストールされる。CLI で行う場合は次のようになる。
+次のスクリプトでビルドして `/Library/Input Methods/keynaco.app` にインストールする（初回は表示される `sudo chmod +a` を一度だけ実行する）。素の `xcodebuild build` や Xcode の Run ではインストールされない。
 
 ```bash
-xcodebuild build -scheme keynaco -destination "platform=macOS" \
-  CODE_SIGN_STYLE=Manual \
-  CODE_SIGN_IDENTITY="-" \
-  CODE_SIGNING_REQUIRED=NO
+./scripts/deploy.sh          # Release
+./scripts/deploy.sh debug    # Debug（デバッグソケット付き）
 ```
 
 インストール後、システム設定の「キーボード」→「入力ソース」で **keynaco** を追加し、入力ソースメニューから切り替える。
