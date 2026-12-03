@@ -2,7 +2,7 @@ import Foundation
 
 /// 候補パネルの操作フェーズ（`isVisible` × `isExplicitlySelected` の 3 状態）。
 ///
-/// フィールド置換は Phase 5 まで見送り。`fixedEnd` / `candidateSources` 等と常に連動するため。
+/// フィールド置換は Phase 5 まで見送り。`fixedEnd` / `rows` 等と常に連動するため。
 public enum CandidatePanelInteraction: Equatable, Sendable {
     case hidden
     /// 表示中だがユーザーは ↑↓/Space でまだ動かしていない（打鍵サジェスト・`.whileTyping` 表示）。
@@ -26,15 +26,14 @@ public enum CandidatePanelInteraction: Equatable, Sendable {
 /// | `removeCandidate` / `.deleteSelected` で空 | `false`（`reset()`） | `false` |
 public struct CandidateSession: Sendable, Equatable {
 
-    public var candidates: [String] = []
+    /// 候補行。テキスト・source・助詞トリム可否は行単位でまとめて持つ。
+    public private(set) var rows: [CandidateRow] = []
+    public var candidates: [String] { rows.map(\.text) }
     /// 論理表示中（`NSWindow.isVisible` とは別。候補パネルを出すべき状態）。
     public var isVisible = false
     public var selectedRow = 0
     public var isExplicitlySelected = false
     public var fixedEnd = 0
-    public var candidateSources: [ScoredCandidate.Source] = []
-    /// PLAN260710a: 行ごとの助詞トリム可否。`candidates` と同長。
-    public var candidateTrimFlags: [Bool] = []
     /// AzooKey API が返した順序（LCID ソート前）。Zenzai 有効 + 左文脈ありの `.show` でのみ非空。
     /// 候補ウィンドウで「Zenzai のソート順位」を小さく表示するための情報。
     public var azooKeyApiOrder: [String] = []
@@ -50,8 +49,8 @@ public struct CandidateSession: Sendable, Equatable {
     }
 
     public var selectedText: String? {
-        guard isVisible, candidates.indices.contains(selectedRow) else { return nil }
-        return candidates[selectedRow]
+        guard isVisible, rows.indices.contains(selectedRow) else { return nil }
+        return rows[selectedRow].text
     }
 
     /// `CandidateContext` を現在のフィールドから組み立てる。呼ぶたびに再計算される。
@@ -61,8 +60,7 @@ public struct CandidateSession: Sendable, Equatable {
             selectedRow: selectedRow,
             selectedText: selectedText,
             isExplicitlySelected: isExplicitlySelected,
-            candidateSources: candidateSources,
-            candidateTrimFlags: candidateTrimFlags,
+            rows: rows,
             panelInteraction: panelInteraction
         )
     }
@@ -89,13 +87,11 @@ public struct CandidateSession: Sendable, Equatable {
     }
 
     public mutating func reset() {
-        candidates = []
+        rows = []
         isVisible = false
         selectedRow = 0
         isExplicitlySelected = false
         fixedEnd = 0
-        candidateSources = []
-        candidateTrimFlags = []
         azooKeyApiOrder = []
         bracketCandidates = nil
         enforceInvariants()
@@ -114,14 +110,12 @@ public struct CandidateSession: Sendable, Equatable {
     }
 
     private mutating func removeRows(at row: Int) {
-        guard candidates.indices.contains(row) else { return }
-        candidates.remove(at: row)
-        if candidateSources.indices.contains(row) { candidateSources.remove(at: row) }
-        if candidateTrimFlags.indices.contains(row) { candidateTrimFlags.remove(at: row) }
-        if candidates.isEmpty {
+        guard rows.indices.contains(row) else { return }
+        rows.remove(at: row)
+        if rows.isEmpty {
             reset()
         } else {
-            selectedRow = min(selectedRow, candidates.count - 1)
+            selectedRow = min(selectedRow, rows.count - 1)
         }
         enforceInvariants()
     }
@@ -131,24 +125,22 @@ public struct CandidateSession: Sendable, Equatable {
         switch action {
         case .none:
             break
-        case .show(let cands, let fe, let apiOrder, let initialExplicit, let rowSources, let trimFlags):
-            candidates = cands
-            isVisible = !cands.isEmpty
+        case .show(let newRows, let fe, let apiOrder, let initialExplicit):
+            rows = newRows
+            isVisible = !newRows.isEmpty
             selectedRow = 0
             fixedEnd = fe
-            candidateSources = rowSources
-            candidateTrimFlags = trimFlags
             azooKeyApiOrder = apiOrder
             isExplicitlySelected = initialExplicit && isVisible
         case .dismiss:
             reset()
         case .selectNext:
-            guard isVisible, !candidates.isEmpty else { break }
-            selectedRow = (selectedRow + 1) % candidates.count
+            guard isVisible, !rows.isEmpty else { break }
+            selectedRow = (selectedRow + 1) % rows.count
             isExplicitlySelected = true
         case .selectPrev:
-            guard isVisible, !candidates.isEmpty else { break }
-            selectedRow = (selectedRow - 1 + candidates.count) % candidates.count
+            guard isVisible, !rows.isEmpty else { break }
+            selectedRow = (selectedRow - 1 + rows.count) % rows.count
             isExplicitlySelected = true
         case .deleteSelected: // Shift+Delete。DB 削除は `applyCandidateAction` が apply 前に行う。
             guard isVisible else { break }

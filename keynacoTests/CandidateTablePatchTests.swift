@@ -48,7 +48,7 @@ final class CandidateTablePatchTests: XCTestCase {
     private func panel(_ candidates: [String]) -> CandidatePanelSnapshot {
         var session = CandidateSession()
         session.apply(.show(
-            candidates: candidates,
+            rows: candidates.map { CandidateRow(text: $0, source: nil, trimsTrailingJoshi: false) },
             fixedEnd: min(2, candidates.count)
         ))
         return CandidatePanelSnapshot(model: CandidatePanelModel(session: session))

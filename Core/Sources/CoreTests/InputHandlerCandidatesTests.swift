@@ -417,14 +417,14 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
         }
     }
 
-    // MARK: - candidateSources: Shift+Delete の削除可否
+    // MARK: - rows[].source: Shift+Delete の削除可否
 
     func testShiftDeleteOnHistorySourceDeletesCandidate() {
         typeRomaji("ka")
         let ctx = CandidateContext(
             isVisible: true, selectedRow: 1, selectedText: nil,
             isExplicitlySelected: true,
-            candidateSources: [.historyExact, .historyPrefix]
+            rows: [.historyExact, .historyPrefix].map { CandidateRow(text: "", source: $0, trimsTrailingJoshi: false) }
         )
         arrange(ctx)
         let (_, action) = handler.handle(keyCode: KeyCode.backspace, characters: nil, baseCharacters: nil,
@@ -439,7 +439,7 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
         let ctx = CandidateContext(
             isVisible: true, selectedRow: 0, selectedText: nil,
             isExplicitlySelected: true,
-            candidateSources: [.azooKey(rank: 0), .azooKey(rank: 1)]
+            rows: [.azooKey(rank: 0), .azooKey(rank: 1)].map { CandidateRow(text: "", source: $0, trimsTrailingJoshi: false) }
         )
         arrange(ctx)
         let (_, action) = handler.handle(keyCode: KeyCode.backspace, characters: nil, baseCharacters: nil,
@@ -503,7 +503,7 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
             selectedRow: udRow,
             selectedText: "Acme Corp",
             isExplicitlySelected: true,
-            candidateSources: payload.candidateSources
+            rows: payload.rows
         )
         arrange(ctx)
         let (_, action) = handler.handle(

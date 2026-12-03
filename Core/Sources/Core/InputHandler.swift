@@ -4,14 +4,11 @@ import AppKit
 public enum CandidateAction: Sendable {
     case none
     case show(
-        candidates: [String],
+        rows: [CandidateRow],
         fixedEnd: Int,
         /// AzooKey API が返した順序（LCID ソート前）。Zenzai 有効 + 左文脈ありのときのみ非空。
         azooKeyApiOrder: [String] = [],
-        initialIsExplicitlySelected: Bool = false,
-        candidateSources: [ScoredCandidate.Source] = [],
-        /// PLAN260710a: 行ごとの助詞トリム可否。`candidates` と同長。
-        candidateTrimFlags: [Bool] = []
+        initialIsExplicitlySelected: Bool = false
     )
     case dismiss
     case selectNext
@@ -19,20 +16,24 @@ public enum CandidateAction: Sendable {
     case deleteSelected
 }
 
+/// `CandidateAction.show` の連想値。
+struct CandidateShowPayload {
+    let rows: [CandidateRow]
+    let fixedEnd: Int
+    let azooKeyApiOrder: [String]
+    let initialIsExplicitlySelected: Bool
+
+    var candidates: [String] { rows.map(\.text) }
+}
+
 extension CandidateAction {
     /// `.show` の連想値。それ以外は `nil`。
-    var showPayload: (
-        candidates: [String],
-        fixedEnd: Int,
-        azooKeyApiOrder: [String],
-        initialIsExplicitlySelected: Bool,
-        candidateSources: [ScoredCandidate.Source],
-        candidateTrimFlags: [Bool]
-    )? {
-        if case .show(
-            let candidates, let fixedEnd, let apiOrder, let initialExplicit, let sources, let trimFlags
-        ) = self {
-            return (candidates, fixedEnd, apiOrder, initialExplicit, sources, trimFlags)
+    var showPayload: CandidateShowPayload? {
+        if case .show(let rows, let fixedEnd, let apiOrder, let initialExplicit) = self {
+            return CandidateShowPayload(
+                rows: rows, fixedEnd: fixedEnd, azooKeyApiOrder: apiOrder,
+                initialIsExplicitlySelected: initialExplicit
+            )
         }
         return nil
     }
@@ -48,10 +49,8 @@ public struct CandidateContext: Sendable {
     /// `false` のときは文字入力しても候補を確定せず組成に追加する。
     /// Enter は `isExplicitlySelected` に関係なく `selectedText`（現在の視覚的選択）をそのまま確定する。
     public private(set) var isExplicitlySelected: Bool
-    /// 行ごとの source。Shift+Delete とセクション描画の正本。
-    public private(set) var candidateSources: [ScoredCandidate.Source] = []
-    /// PLAN260710a: 行ごとの助詞トリム可否。
-    public private(set) var candidateTrimFlags: [Bool] = []
+    /// 候補行。行ごとの source が Shift+Delete とセクション描画の正本。
+    public private(set) var rows: [CandidateRow] = []
     /// `CandidateSession.panelInteraction` をスナップショット時に写した値。
     public private(set) var panelInteraction: CandidatePanelInteraction
 
@@ -60,36 +59,33 @@ public struct CandidateContext: Sendable {
         selectedRow: Int,
         selectedText: String?,
         isExplicitlySelected: Bool = false,
-        candidateSources: [ScoredCandidate.Source] = [],
-        candidateTrimFlags: [Bool] = [],
+        rows: [CandidateRow] = [],
         panelInteraction: CandidatePanelInteraction? = nil
     ) {
         self.isVisible = isVisible
         self.selectedRow = selectedRow
         self.selectedText = selectedText
         self.isExplicitlySelected = isExplicitlySelected
-        self.candidateSources = candidateSources
-        self.candidateTrimFlags = candidateTrimFlags
+        self.rows = rows
         self.panelInteraction = panelInteraction ?? {
             guard isVisible else { return .hidden }
             return isExplicitlySelected ? .explicit : .passive
         }()
     }
 
-    /// 選択行の助詞トリム可否。flag 配列が無い・範囲外なら false。
+    /// 選択行の助詞トリム可否。範囲外なら false。
     public var selectedShouldTrimTrailingJoshi: Bool {
-        guard candidateTrimFlags.indices.contains(selectedRow) else { return false }
-        return candidateTrimFlags[selectedRow]
+        guard rows.indices.contains(selectedRow) else { return false }
+        return rows[selectedRow].trimsTrailingJoshi
     }
 
     public func isHistoryDeletable(at row: Int) -> Bool {
-        guard candidateSources.indices.contains(row) else { return false }
-        return CandidateRowMetadata.isHistoryDeletable(source: candidateSources[row])
+        CandidateRowMetadata.isHistoryRow(row: row, rows: rows)
     }
 
     public static let hidden = CandidateContext(
         isVisible: false, selectedRow: 0, selectedText: nil,
-        isExplicitlySelected: false, candidateSources: [], candidateTrimFlags: [],
+        isExplicitlySelected: false, rows: [],
         panelInteraction: .hidden
     )
 }
@@ -341,10 +337,8 @@ public struct InputHandler {
         let candidatesTop = Array(candidateSession.candidates.prefix(8))
         let row = candidateSession.selectedRow
         let confirmedSource: String
-        if candidateSession.candidateSources.indices.contains(row) {
-            confirmedSource = CandidateRowMetadata.divergenceConfirmedSource(
-                for: candidateSession.candidateSources[row]
-            )
+        if candidateSession.rows.indices.contains(row), let source = candidateSession.rows[row].source {
+            confirmedSource = CandidateRowMetadata.divergenceConfirmedSource(for: source)
         } else {
             confirmedSource = "dict"
         }

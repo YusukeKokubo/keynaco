@@ -285,8 +285,8 @@ extension InputHandler {
             )
         }
 
-        if built.layout.sources.indices.contains(0) {
-            switch built.layout.sources[0] {
+        if let firstSource = built.layout.rows.first?.source {
+            switch firstSource {
             case .hiraganaPreferred: lastInitialRowReason = .hiraganaPreferred
             case .hiraganaBuiltin: lastInitialRowReason = .hiraganaBuiltin
             default: lastInitialRowReason = .scoreOrder
@@ -305,12 +305,10 @@ extension InputHandler {
         )
         #endif
         return .show(
-            candidates: built.layout.candidates,
+            rows: built.layout.rows,
             fixedEnd: built.layout.fixedEnd,
             azooKeyApiOrder: built.apiOrder,
-            initialIsExplicitlySelected: trigger == .explicit,
-            candidateSources: built.layout.sources,
-            candidateTrimFlags: built.layout.trimFlags
+            initialIsExplicitlySelected: trigger == .explicit
         )
     }
 

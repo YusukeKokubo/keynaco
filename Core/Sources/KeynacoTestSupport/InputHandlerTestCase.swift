@@ -81,19 +81,34 @@ class InputHandlerTestCase: XCTestCase {
         selectedRow: Int?,
         selectedText: String?,
         explicit: Bool?,
-        sources: [ScoredCandidate.Source] = []
+        rows newRows: [CandidateRow] = []
     ) {
         var session = handler.candidateSession
         let row = selectedRow ?? (session.isVisible ? session.selectedRow : 0)
         var rows = session.isVisible ? session.candidates : []
-        while rows.count <= max(row, sources.count - 1) { rows.append("候補\(rows.count)") }
+        while rows.count <= max(row, newRows.count - 1) { rows.append("候補\(rows.count)") }
         if let selectedText { rows[row] = selectedText }
         if !(session.isVisible && session.candidates == rows) {
             let wasExplicit = session.isVisible && session.isExplicitlySelected
-            session.apply(.show(candidates: rows, fixedEnd: 0))
+            session.apply(.show(texts: rows))
             session.isExplicitlySelected = wasExplicit
         }
-        if !sources.isEmpty { session.candidateSources = sources }
+        if !newRows.isEmpty {
+            // 指定行の source を差し替える。それ以降は source なし（従来の「配列が短い」と同じ扱い）。
+            let keepExplicit = session.isExplicitlySelected
+            session.apply(.show(
+                rows: session.rows.enumerated().map { idx, old in
+                    CandidateRow(
+                        text: old.text,
+                        source: newRows.indices.contains(idx) ? newRows[idx].source : nil,
+                        trimsTrailingJoshi: old.trimsTrailingJoshi
+                    )
+                },
+                fixedEnd: session.fixedEnd,
+                azooKeyApiOrder: session.azooKeyApiOrder
+            ))
+            session.isExplicitlySelected = keepExplicit
+        }
         session.selectedRow = row
         if let explicit { session.isExplicitlySelected = explicit }
         handler.candidateSession = session
@@ -106,7 +121,7 @@ class InputHandlerTestCase: XCTestCase {
             selectedRow: ctx.selectedRow,
             selectedText: ctx.selectedText,
             explicit: ctx.isExplicitlySelected,
-            sources: ctx.candidateSources
+            rows: ctx.rows
         )
     }
 
@@ -231,7 +246,7 @@ class InputHandlerTestCase: XCTestCase {
         case (.dismiss, .dismiss), (.none, .none):
             return
         case let (.show(l), .show(r)):
-            XCTAssertEqual(l.candidates, r.candidates, "candidates", file: file, line: line)
+            XCTAssertEqual(l.rows.map(\.text), r.rows.map(\.text), "candidates", file: file, line: line)
             XCTAssertEqual(l.fixedEnd, r.fixedEnd, "fixedEnd", file: file, line: line)
             XCTAssertEqual(l.azooKeyApiOrder, r.azooKeyApiOrder, "azooKeyApiOrder", file: file, line: line)
             XCTAssertEqual(
@@ -241,7 +256,7 @@ class InputHandlerTestCase: XCTestCase {
                 file: file,
                 line: line
             )
-            XCTAssertEqual(l.candidateSources, r.candidateSources, "candidateSources", file: file, line: line)
+            XCTAssertEqual(l.rows.map(\.source), r.rows.map(\.source), "sources", file: file, line: line)
         default:
             XCTFail("Expected matching actions but got \(lhs) vs \(rhs)", file: file, line: line)
         }
@@ -266,6 +281,23 @@ class InputHandlerTestCase: XCTestCase {
             reading: reading,
             azooKeyCandidates: azooKey,
             trigger: trigger
+        )
+    }
+}
+
+extension CandidateAction {
+    /// テスト fixture 用。source なし・助詞トリムなしの行で `.show` を組み立てる。
+    public static func show(
+        texts: [String],
+        fixedEnd: Int = 0,
+        azooKeyApiOrder: [String] = [],
+        initialIsExplicitlySelected: Bool = false
+    ) -> CandidateAction {
+        .show(
+            rows: texts.map { CandidateRow(text: $0, source: nil, trimsTrailingJoshi: false) },
+            fixedEnd: fixedEnd,
+            azooKeyApiOrder: azooKeyApiOrder,
+            initialIsExplicitlySelected: initialIsExplicitlySelected
         )
     }
 }

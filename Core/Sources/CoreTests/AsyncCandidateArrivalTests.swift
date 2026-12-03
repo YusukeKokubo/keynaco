@@ -1,5 +1,6 @@
 import XCTest
 @testable import KeynacoCore
+@testable import KeynacoTestSupport
 
 final class AsyncCandidateArrivalTests: XCTestCase {
 
@@ -38,13 +39,13 @@ final class AsyncCandidateArrivalTests: XCTestCase {
 
     func testApplyCandidateActionRestoresRowWhenTextStillPresent() {
         var session = CandidateSession()
-        session.apply(.show(candidates: ["a", "b", "c"], fixedEnd: 0))
+        session.apply(.show(texts: ["a", "b", "c"], fixedEnd: 0))
         session.apply(.selectNext)
         let preservation = AsyncCandidateArrival.rowPreservationSnapshot(from: session)
 
         AsyncCandidateArrival.applyCandidateAction(
             session: &session,
-            action: .show(candidates: ["a", "b", "c"], fixedEnd: 0),
+            action: .show(texts: ["a", "b", "c"], fixedEnd: 0),
             preservation: preservation
         )
 
@@ -54,13 +55,13 @@ final class AsyncCandidateArrivalTests: XCTestCase {
 
     func testApplyCandidateActionDoesNotRestoreWhenTextMoved() {
         var session = CandidateSession()
-        session.apply(.show(candidates: ["a", "b"], fixedEnd: 0))
+        session.apply(.show(texts: ["a", "b"], fixedEnd: 0))
         session.apply(.selectNext)
         let preservation = AsyncCandidateArrival.rowPreservationSnapshot(from: session)
 
         AsyncCandidateArrival.applyCandidateAction(
             session: &session,
-            action: .show(candidates: ["x", "y"], fixedEnd: 0),
+            action: .show(texts: ["x", "y"], fixedEnd: 0),
             preservation: preservation
         )
 

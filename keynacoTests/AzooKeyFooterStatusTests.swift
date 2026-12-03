@@ -10,7 +10,10 @@ final class AzooKeyFooterStatusTests: XCTestCase {
         bracketCandidates: [String]? = nil
     ) -> CandidateSession {
         var s = CandidateSession()
-        s.candidates = candidates
+        s.apply(.show(
+            rows: candidates.map { CandidateRow(text: $0, source: nil, trimsTrailingJoshi: false) },
+            fixedEnd: 0
+        ))
         s.isVisible = visible
         s.bracketCandidates = bracketCandidates
         return s

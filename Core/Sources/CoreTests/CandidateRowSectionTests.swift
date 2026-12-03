@@ -3,6 +3,19 @@ import XCTest
 
 final class CandidateRowSectionTests: XCTestCase {
 
+    private func rows(_ sources: [ScoredCandidate.Source?]) -> [CandidateRow] {
+        sources.map { CandidateRow(text: "", source: $0, trimsTrailingJoshi: false) }
+    }
+
+    /// source なしの行（括弧候補・fixture）は辞書扱い・削除不可・境界なし。
+    func testNilSourceRowsFallBack() {
+        let r = rows([nil, .historyExact])
+        XCTAssertEqual(CandidateRowMetadata.section(row: 0, rows: r), .dictionary)
+        XCTAssertFalse(CandidateRowMetadata.showsDeleteButton(row: 0, rows: r))
+        XCTAssertFalse(CandidateRowMetadata.showsSectionDivider(row: 0, rows: r))
+        XCTAssertEqual(CandidateRowMetadata.fixedEnd(rows: r), 0)
+    }
+
     func testSectionFromSourceMetadata() {
         XCTAssertEqual(CandidateRowMetadata.section(for: .hiraganaBuiltin), .fixed)
         XCTAssertEqual(CandidateRowMetadata.section(for: .historyPrefix), .history)
@@ -15,7 +28,7 @@ final class CandidateRowSectionTests: XCTestCase {
             .historyPrefix,
             .azooKey(rank: 0),
         ]
-        XCTAssertEqual(CandidateRowMetadata.fixedEnd(sources: sources), 1)
+        XCTAssertEqual(CandidateRowMetadata.fixedEnd(rows: rows(sources)), 1)
     }
 
     func testHistoryDeleteUsesSourceNotContiguousIndex() {
@@ -24,9 +37,9 @@ final class CandidateRowSectionTests: XCTestCase {
             .userDict(isExact: true),
             .historyPrefix,
         ]
-        XCTAssertTrue(CandidateRowMetadata.showsDeleteButton(row: 0, sources: sources))
-        XCTAssertFalse(CandidateRowMetadata.showsDeleteButton(row: 1, sources: sources))
-        XCTAssertTrue(CandidateRowMetadata.showsDeleteButton(row: 2, sources: sources))
+        XCTAssertTrue(CandidateRowMetadata.showsDeleteButton(row: 0, rows: rows(sources)))
+        XCTAssertFalse(CandidateRowMetadata.showsDeleteButton(row: 1, rows: rows(sources)))
+        XCTAssertTrue(CandidateRowMetadata.showsDeleteButton(row: 2, rows: rows(sources)))
     }
 
     func testSectionDividerOnSourceTransition() {
@@ -34,7 +47,7 @@ final class CandidateRowSectionTests: XCTestCase {
             .historyPrefix,
             .azooKey(rank: 0),
         ]
-        XCTAssertTrue(CandidateRowMetadata.showsSectionDivider(row: 0, sources: sources))
-        XCTAssertFalse(CandidateRowMetadata.showsSectionDivider(row: 1, sources: sources))
+        XCTAssertTrue(CandidateRowMetadata.showsSectionDivider(row: 0, rows: rows(sources)))
+        XCTAssertFalse(CandidateRowMetadata.showsSectionDivider(row: 1, rows: rows(sources)))
     }
 }

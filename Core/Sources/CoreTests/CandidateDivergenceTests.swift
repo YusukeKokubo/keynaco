@@ -11,7 +11,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
         isExplicit: Bool
     ) {
         handler.candidateSession.apply(.show(
-            candidates: candidates,
+            texts: candidates,
             fixedEnd: 0,
             azooKeyApiOrder: apiOrder,
             initialIsExplicitlySelected: isExplicit

@@ -13,7 +13,7 @@ struct CandidatePanelModel: Equatable {
 
     var candidates: [String] { session.candidates }
     var selectedRow: Int { session.selectedRow }
-    var candidateSources: [ScoredCandidate.Source] { session.candidateSources }
+    var rows: [CandidateRow] { session.rows }
     var isPresented: Bool { session.isVisible && !session.candidates.isEmpty }
 
     /// 候補行に対応する Zenzai 内部順位（1 始まり）。Zenzai 非アクティブ時 / 該当行が AzooKey 候補でないときは nil。
@@ -25,19 +25,19 @@ struct CandidatePanelModel: Equatable {
     }
 
     func section(for row: Int) -> CandidateRowSection {
-        CandidateRowMetadata.section(row: row, sources: candidateSources)
+        CandidateRowMetadata.section(row: row, rows: rows)
     }
 
     func showsDeleteButton(at row: Int) -> Bool {
-        CandidateRowMetadata.showsDeleteButton(row: row, sources: candidateSources)
+        CandidateRowMetadata.showsDeleteButton(row: row, rows: rows)
     }
 
     func isHistoryRow(_ row: Int) -> Bool {
-        CandidateRowMetadata.isHistoryRow(row: row, sources: candidateSources)
+        CandidateRowMetadata.isHistoryRow(row: row, rows: rows)
     }
 
     func showsSectionDivider(at row: Int) -> Bool {
-        CandidateRowMetadata.showsSectionDivider(row: row, sources: candidateSources)
+        CandidateRowMetadata.showsSectionDivider(row: row, rows: rows)
     }
 
     /// 行右端のセクションラベル。セクション境界行のみ非空。

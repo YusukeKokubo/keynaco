@@ -1,11 +1,12 @@
 import XCTest
 @testable import KeynacoCore
+@testable import KeynacoTestSupport
 
 final class CandidateSessionTests: XCTestCase {
 
     func testShowAndDismiss() {
         var s = CandidateSession()
-        s.apply(.show(candidates: ["a", "b"], fixedEnd: 0))
+        s.apply(.show(texts: ["a", "b"], fixedEnd: 0))
         XCTAssertTrue(s.isVisible)
         XCTAssertEqual(s.selectedRow, 0)
         XCTAssertEqual(s.selectedText, "a")
@@ -16,7 +17,7 @@ final class CandidateSessionTests: XCTestCase {
 
     func testSelectNextWraps() {
         var s = CandidateSession()
-        s.apply(.show(candidates: ["a", "b"], fixedEnd: 0))
+        s.apply(.show(texts: ["a", "b"], fixedEnd: 0))
         s.apply(.selectNext)
         XCTAssertEqual(s.selectedRow, 1)
         XCTAssertTrue(s.isExplicitlySelected)
@@ -27,7 +28,7 @@ final class CandidateSessionTests: XCTestCase {
     func testPanelInteractionPhases() {
         var s = CandidateSession()
         XCTAssertEqual(s.panelInteraction, .hidden)
-        s.apply(.show(candidates: ["a"], fixedEnd: 0))
+        s.apply(.show(texts: ["a"], fixedEnd: 0))
         XCTAssertEqual(s.panelInteraction, .passive)
         s.apply(.selectNext)
         XCTAssertEqual(s.panelInteraction, .explicit)
@@ -38,19 +39,21 @@ final class CandidateSessionTests: XCTestCase {
     func testDeleteSelectedRemovesHistoryRow() {
         var s = CandidateSession()
         s.apply(.show(
-            candidates: ["fix", "hist"],
-            fixedEnd: 1,
-            candidateSources: [.hiraganaBuiltin, .historyExact]
+            rows: [
+                CandidateRow(text: "fix", source: .hiraganaBuiltin, trimsTrailingJoshi: false),
+                CandidateRow(text: "hist", source: .historyExact, trimsTrailingJoshi: false),
+            ],
+            fixedEnd: 1
         ))
         s.selectedRow = 1
         s.apply(.deleteSelected)
         XCTAssertEqual(s.candidates, ["fix"])
-        XCTAssertEqual(s.candidateSources, [.hiraganaBuiltin])
+        XCTAssertEqual(s.rows.map(\.source), [.hiraganaBuiltin])
     }
 
     func testExplicitRequiresVisible() {
         var s = CandidateSession()
-        s.apply(.show(candidates: [], fixedEnd: 0, initialIsExplicitlySelected: true))
+        s.apply(.show(texts: [], fixedEnd: 0, initialIsExplicitlySelected: true))
         XCTAssertFalse(s.isVisible)
         XCTAssertFalse(s.isExplicitlySelected)
     }
@@ -58,7 +61,7 @@ final class CandidateSessionTests: XCTestCase {
     func testSetBracketCandidatesNilEndsBracketMode() {
         var s = CandidateSession()
         s.beginBracketMode(options: ["「", "【"])
-        s.apply(.show(candidates: ["「", "【"], fixedEnd: 0))
+        s.apply(.show(texts: ["「", "【"], fixedEnd: 0))
         XCTAssertTrue(s.isBracketMode)
         s.setBracketCandidates(nil)
         XCTAssertFalse(s.isBracketMode)
@@ -69,7 +72,7 @@ final class CandidateSessionTests: XCTestCase {
     func testEndBracketModeClosesPanel() {
         var s = CandidateSession()
         s.beginBracketMode(options: ["("])
-        s.apply(.show(candidates: ["("], fixedEnd: 0))
+        s.apply(.show(texts: ["("], fixedEnd: 0))
         s.endBracketMode()
         XCTAssertFalse(s.isBracketMode)
         XCTAssertFalse(s.isVisible)

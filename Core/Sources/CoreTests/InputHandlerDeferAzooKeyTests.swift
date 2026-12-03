@@ -77,7 +77,7 @@ final class InputHandlerDeferAzooKeyTests: InputHandlerTestCase {
         handler.state.composedHiragana = "かんじ"
         let (action, pending) = handler.buildCandidateListWithoutAzooKey(trigger: .whileTyping)
         XCTAssertEqual(pending, "かんじ")
-        guard case .show(let show) = action else {
+        guard let show = action.showPayload else {
             return XCTFail("expected show from prefix cache, got \(action)")
         }
         XCTAssertTrue(show.candidates.contains("漢"))
@@ -96,7 +96,7 @@ final class InputHandlerDeferAzooKeyTests: InputHandlerTestCase {
         let (_, action) = handleAndApply(
             keyCode: KeyCode.space, characters: " ", baseCharacters: " ", candidate: ctx
         )
-        guard case .show(let show) = action else {
+        guard let show = action.showPayload else {
             return XCTFail("expected .show from explicit space, got \(action)")
         }
         XCTAssertTrue(show.candidates.contains("低頻度"),
@@ -119,7 +119,7 @@ final class InputHandlerDeferAzooKeyTests: InputHandlerTestCase {
         let (_, action) = handleAndApply(
             keyCode: KeyCode.space, characters: " ", baseCharacters: " ", candidate: ctx
         )
-        guard case .show(let show) = action else {
+        guard let show = action.showPayload else {
             return XCTFail("expected .show from explicit space, got \(action)")
         }
         XCTAssertTrue(show.initialIsExplicitlySelected)

@@ -1060,8 +1060,7 @@ final class DebugSocketServer: @unchecked Sendable {
             "lastCommittedReading": engine.handler.lastCommittedReading as Any,
             "surroundingAfter":   mockClient.documentAfter,
             "candidateEntries":   Self.makeCandidateEntries(
-                candidates: snap.candidates,
-                sources: engine.handler.candidateSession.candidateSources,
+                rows: engine.handler.candidateSession.rows,
                 azooKeyApiOrder: engine.handler.candidateSession.azooKeyApiOrder
             ),
             "pendingAzooKey":     engine.scheduler.hasPendingWork,
@@ -1083,8 +1082,7 @@ final class DebugSocketServer: @unchecked Sendable {
     }
 
     static func makeCandidateEntries(
-        candidates: [String],
-        sources: [ScoredCandidate.Source] = [],
+        rows: [CandidateRow],
         azooKeyApiOrder: [String] = []
     ) -> [[String: Any]] {
         let rankByText: [String: Int]
@@ -1093,10 +1091,9 @@ final class DebugSocketServer: @unchecked Sendable {
         } else {
             rankByText = Dictionary(azooKeyApiOrder.enumerated().map { ($0.element, $0.offset + 1) }, uniquingKeysWith: { first, _ in first })
         }
-        return candidates.enumerated().map { idx, text in
-            let section = sources.indices.contains(idx)
-                ? CandidateRowMetadata.section(for: sources[idx]).rawValue
-                : CandidateRowSection.dictionary.rawValue
+        return rows.enumerated().map { idx, row in
+            let text = row.text
+            let section = CandidateRowMetadata.section(row: idx, rows: rows).rawValue
             var entry: [String: Any] = [
                 "index": idx,
                 "text": text,

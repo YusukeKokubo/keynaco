@@ -144,7 +144,7 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
         )
         XCTAssertTrue(payload.candidates.contains("感じ"))
         if let idx = payload.candidates.firstIndex(of: "感じ") {
-            XCTAssertTrue(CandidateScoreBuilder.isHistorySource(handler.candidateSession.candidateSources[idx]))
+            XCTAssertTrue(CandidateScoreBuilder.isHistorySource(handler.candidateSession.rows[idx].source!))
         }
         if let otherIdx = payload.candidates.firstIndex(of: "幹事"),
            let kanjiIdx = payload.candidates.firstIndex(of: "感じ") {

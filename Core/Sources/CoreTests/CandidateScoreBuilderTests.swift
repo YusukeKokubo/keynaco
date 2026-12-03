@@ -391,7 +391,7 @@ final class CandidateScoredLayoutTests: XCTestCase {
         ))
         let layout = CandidateScoredLayout.assemble(CandidateScoredLayout.Input(scored: scored))
         XCTAssertEqual(Array(layout.candidates.prefix(3)), ["情報共有", "上", "情"])
-        XCTAssertEqual(Array(layout.sources.prefix(3)), [.historyPrefix, .historyExact, .azooKey(rank: 0)])
+        XCTAssertEqual(Array(layout.rows.map(\.source).prefix(3)), [.historyPrefix, .historyExact, .azooKey(rank: 0)])
         XCTAssertEqual(layout.fixedEnd, 0)
     }
 
@@ -410,8 +410,7 @@ final class CandidateScoredLayoutTests: XCTestCase {
         ))
         let layout = CandidateScoredLayout.assemble(CandidateScoredLayout.Input(scored: scored))
         XCTAssertEqual(Array(layout.candidates.prefix(3)), ["の", "ノックアウト", "ノ"])
-        XCTAssertEqual(layout.sources.count, layout.candidates.count)
-        XCTAssertEqual(layout.fixedEnd, 1)
+                XCTAssertEqual(layout.fixedEnd, 1)
     }
 
     func testNumberCandidatesMergeByScore() {
@@ -429,6 +428,6 @@ final class CandidateScoredLayoutTests: XCTestCase {
         ))
         let layout = CandidateScoredLayout.assemble(CandidateScoredLayout.Input(scored: scored))
         XCTAssertEqual(layout.candidates, ["1234", "１２３４"])
-        XCTAssertEqual(layout.sources, [.number, .number])
+        XCTAssertEqual(layout.rows.map(\.source), [.number, .number])
     }
 }

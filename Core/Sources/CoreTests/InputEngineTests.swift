@@ -117,7 +117,7 @@ final class InputEngineTests: XCTestCase {
     func testDeleteCandidateRemovesHistoryAndRow() {
         let engine = makeEngine()
         engine.handler.db.recordPrefixes(reading: "かんじ", output: "幹事")
-        engine.handler.candidateSession.apply(.show(candidates: ["幹事", "漢字"], fixedEnd: 0))
+        engine.handler.candidateSession.apply(.show(texts: ["幹事", "漢字"], fixedEnd: 0))
 
         engine.deleteCandidate(text: "幹事", at: 0)
 
