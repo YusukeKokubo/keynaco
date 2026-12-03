@@ -217,9 +217,8 @@ final class TypingLatencyStatsTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
     }
 
-    func testAppendToLogWritesAndResetsWhileKeepingLabel() throws {
+    func testAppendToLogWritesAndResets() throws {
         let stats = TypingLatencyStats()
-        stats.currentLabel = "before-change"
         let fileURL = temporaryLogURL()
 
         for _ in 0..<5 { stats.recordConfirmation(selectionDepth: 0) }
@@ -229,15 +228,13 @@ final class TypingLatencyStatsTests: XCTestCase {
 
         let snap = stats.snapshot()
         XCTAssertEqual(snap.candidateConfirmations, 0)
-        XCTAssertEqual(stats.currentLabel, "before-change")
 
-        let lines = TypingLatencyStats.readRecentLines(from: fileURL)
+        let lines = logLines(fileURL)
         XCTAssertEqual(lines.count, 1)
 
         let json = try XCTUnwrap(lines.first?.data(using: .utf8))
         let dict = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [String: Any])
         XCTAssertEqual(dict["version"] as? String, "0.9.1")
-        XCTAssertEqual(dict["label"] as? String, "before-change")
         XCTAssertEqual(dict["candidate_confirmations"] as? Int, 5)
         XCTAssertEqual(dict["fetch_p50_ms"] as? Double, 42.0)
         XCTAssertNotNil(dict["ts"])
@@ -259,7 +256,7 @@ final class TypingLatencyStatsTests: XCTestCase {
 
         now = now.addingTimeInterval(4 * 60 + 1)
         XCTAssertTrue(stats.appendToLog(fileURL: fileURL, appVersion: "0.9.0"))
-        XCTAssertEqual(TypingLatencyStats.readRecentLines(from: fileURL).count, 2)
+        XCTAssertEqual(logLines(fileURL).count, 2)
     }
 
     func testAppendToLogFirstFlushHasNoTimeLimit() throws {
@@ -268,7 +265,7 @@ final class TypingLatencyStatsTests: XCTestCase {
 
         for _ in 0..<5 { stats.recordConfirmation(selectionDepth: 0) }
         XCTAssertTrue(stats.appendToLog(fileURL: fileURL, appVersion: "0.9.0"))
-        XCTAssertEqual(TypingLatencyStats.readRecentLines(from: fileURL).count, 1)
+        XCTAssertEqual(logLines(fileURL).count, 1)
     }
 
     func testAppendToLogFlushesOnPeekCountWithoutCandidateConfirmations() throws {
@@ -284,25 +281,16 @@ final class TypingLatencyStatsTests: XCTestCase {
         XCTAssertTrue(stats.appendToLog(fileURL: fileURL, appVersion: "0.9.2"))
 
         let dict = try JSONSerialization.jsonObject(
-            with: Data(TypingLatencyStats.readRecentLines(from: fileURL).last!.utf8)
+            with: Data(logLines(fileURL).last!.utf8)
         ) as! [String: Any]
         XCTAssertEqual(dict["version"] as? String, "0.9.2")
         XCTAssertEqual(dict["total_peeks"] as? Int, 10)
         XCTAssertNil(dict["candidate_confirmations"])
     }
 
-    func testReadRecentLinesReturnsLastTwenty() throws {
-        let fileURL = temporaryLogURL()
-        var lines: [String] = []
-        for i in 0..<25 {
-            lines.append(#"{"line":\#(i)}"#)
-        }
-        try lines.joined(separator: "\n").write(to: fileURL, atomically: true, encoding: .utf8)
-
-        let recent = TypingLatencyStats.readRecentLines(from: fileURL, limit: 20)
-        XCTAssertEqual(recent.count, 20)
-        XCTAssertEqual(recent.first, #"{"line":5}"#)
-        XCTAssertEqual(recent.last, #"{"line":24}"#)
+    private func logLines(_ fileURL: URL) -> [String] {
+        let content = (try? String(contentsOf: fileURL, encoding: .utf8)) ?? ""
+        return content.split(whereSeparator: \.isNewline).map(String.init)
     }
 
     private func temporaryLogURL() -> URL {

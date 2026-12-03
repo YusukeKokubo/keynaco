@@ -101,16 +101,10 @@ public final class TypingLatencyStats: @unchecked Sendable {
     private var confirmationDepths: [Int] = []
     private var fetchLockWaitMs: [Double] = []
     private var wastedFetchCountStorage = 0
-    private var currentLabelStorage: String?
     private var lastFlushedAt: Date?
     var nowProvider: () -> Date = { Date() }
 
     public init() {}
-
-    public var currentLabel: String? {
-        get { lock.withLock { currentLabelStorage } }
-        set { lock.withLock { currentLabelStorage = newValue } }
-    }
 
     public func recordCachePeek(_ kind: CachePeekKind, readingLength: Int = 0) {
         lock.withLock {
@@ -244,17 +238,6 @@ public final class TypingLatencyStats: @unchecked Sendable {
         #endif
     }
 
-    /// JSONL ファイルの末尾 `limit` 行を返す。
-    public static func readRecentLines(from fileURL: URL, limit: Int = 20) -> [String] {
-        guard let content = try? String(contentsOf: fileURL, encoding: .utf8) else { return [] }
-        let lines = content
-            .split(whereSeparator: \.isNewline)
-            .map(String.init)
-            .filter { !$0.isEmpty }
-        guard lines.count > limit else { return lines }
-        return Array(lines.suffix(limit))
-    }
-
     private func buildFlushPayloadLocked(
         appVersion: String,
         minConfirmations: Int,
@@ -283,11 +266,6 @@ public final class TypingLatencyStats: @unchecked Sendable {
             dict["ts"] = Int(now.timeIntervalSince1970)
             dict["ts_iso"] = LogTimestamp.iso8601String(from: now)
             dict["version"] = appVersion
-            if let label = currentLabelStorage {
-                dict["label"] = label
-            } else {
-                dict["label"] = NSNull()
-            }
             dict["total_peeks"] = totalPeeks
             return (dict, now)
         }
