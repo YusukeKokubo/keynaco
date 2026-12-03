@@ -19,7 +19,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
         handler.candidateSession.selectedRow = selectedRow
     }
 
-    /// Z1（azooKeyApiOrder.first）と実確定が違うとき、pendingDivergenceRecord に 1 件残る。
+    /// Z1（azooKeyApiOrder.first）と実確定が違うとき、effects.divergenceRecord に 1 件残る。
     func testDivergenceRecordedWhenZ1AndConfirmedDiffer() {
         typeRomaji("yabai")
         showCandidates(
@@ -30,7 +30,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
         )
         let ctx = handler.candidateSession.makeContext()
         handler.commitComposition(client: client, candidate: ctx, trigger: .enter)
-        guard let record = handler.pendingDivergenceRecord else {
+        guard let record = handler.effects.divergenceRecord else {
             XCTFail("divergence record が記録されてない"); return
         }
         XCTAssertEqual(record.z1, "やばい")
@@ -49,7 +49,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
         )
         let ctx = handler.candidateSession.makeContext()
         handler.commitComposition(client: client, candidate: ctx, trigger: .enter)
-        XCTAssertNil(handler.pendingDivergenceRecord,
+        XCTAssertNil(handler.effects.divergenceRecord,
                      "Z1 == confirmed なら記録対象外")
     }
 
@@ -128,7 +128,7 @@ final class CandidateDivergenceTests: InputHandlerTestCase {
         )
         let ctx = handler.candidateSession.makeContext()
         handler.commitComposition(client: client, candidate: ctx, trigger: .enter)
-        XCTAssertNil(handler.pendingDivergenceRecord,
+        XCTAssertNil(handler.effects.divergenceRecord,
                      "azooKeyApiOrder が空 = Zenzai 文脈未確定 のとき記録対象外")
     }
 }

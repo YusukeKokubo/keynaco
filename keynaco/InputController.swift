@@ -199,11 +199,7 @@ class InputController: IMKInputController, @unchecked Sendable {
             client: adapter,
             environment: keyDownEnvironment(adapter: adapter, imkSenderForSurrounding: imkSenderForSurrounding)
         )
-        flushPendingInputRecord(penalized: result.penalized)
-        absorbLogs(sessionRecord: result.sessionRecord, divergenceRecord: result.divergenceRecord)
-        if let output = result.insertedTexts.last {
-            schedulePOSClassification(output: output, reading: engine.handler.lastCommittedReading ?? "")
-        }
+        absorb(result.effects)
         return result.consumed
     }
 
@@ -284,9 +280,8 @@ class InputController: IMKInputController, @unchecked Sendable {
         let adapter = IMKTextInputAdapter(sender)
         let ic = self
         MainActor.assumeIsolated {
-            guard let logs = ic.engine.commitForDeactivation(client: adapter) else { return }
-            ic.flushPendingInputRecord()
-            ic.absorbLogs(sessionRecord: logs.sessionRecord, divergenceRecord: logs.divergenceRecord)
+            guard let effects = ic.engine.commitForDeactivation(client: adapter) else { return }
+            ic.absorb(effects)
             ic.flushPendingInputRecord()
             ic.candidateWindow.dismiss()
         }
@@ -310,12 +305,18 @@ class InputController: IMKInputController, @unchecked Sendable {
         )
     }
 
-    private func absorbLogs(sessionRecord: InputSessionRecord?, divergenceRecord: CandidateDivergenceRecord?) {
-        if let sessionRecord {
+    /// 操作 1 回分の記録を書き出す。前のセッション記録は penalize を反映して先に出し、新しい記録は次の操作まで保留する
+    /// （確定直後の Backspace で `penalized` を付けるため）。
+    private func absorb(_ effects: InputEffects) {
+        flushPendingInputRecord(penalized: effects.penalized)
+        if let sessionRecord = effects.sessionRecord {
             pendingInputRecord = sessionRecord
         }
-        if let divergenceRecord {
+        if let divergenceRecord = effects.divergenceRecord {
             divergenceLogger.append(record: divergenceRecord, appVersion: AppVersion.logLabel)
+        }
+        for commit in effects.commits {
+            schedulePOSClassification(output: commit.output, reading: commit.reading)
         }
     }
 

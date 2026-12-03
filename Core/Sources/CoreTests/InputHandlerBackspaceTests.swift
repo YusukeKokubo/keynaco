@@ -125,15 +125,15 @@ final class InputHandlerBackspaceTests: InputHandlerTestCase {
     }
 
     func testBackspaceCountersFlushIntoSessionRecord() {
-        // pendingSessionRecord に bsExplicitCount / bsShrunkToOneCount が乗ること。
+        // effects.sessionRecord に bsExplicitCount / bsShrunkToOneCount が乗ること。
         typeRomaji("kanzi")
         applyCandidateAction(handler.buildCandidateList(trigger: .explicit))
         press(keyCode: KeyCode.backspace, candidateVisible: true, isExplicitlySelected: true)
         press(keyCode: KeyCode.backspace, candidateVisible: true)
-        // Enter で確定 → pendingSessionRecord 生成
+        // Enter で確定 → effects.sessionRecord 生成
         press(keyCode: KeyCode.enter, candidateVisible: true)
-        guard let record = handler.pendingSessionRecord else {
-            XCTFail("Enter 確定で pendingSessionRecord が生成されるはず"); return
+        guard let record = handler.effects.sessionRecord else {
+            XCTFail("Enter 確定で effects.sessionRecord が生成されるはず"); return
         }
         XCTAssertEqual(record.bsExplicitCount, 1)
         XCTAssertEqual(record.bsShrunkToOneCount, 1)
@@ -147,8 +147,8 @@ final class InputHandlerBackspaceTests: InputHandlerTestCase {
         // BS なしの確定セッションでは新フィールドが JSON に出ない。
         typeRomaji("kanzi")
         press(keyCode: KeyCode.enter)
-        guard let record = handler.pendingSessionRecord else {
-            XCTFail("Enter 確定で pendingSessionRecord が生成されるはず"); return
+        guard let record = handler.effects.sessionRecord else {
+            XCTFail("Enter 確定で effects.sessionRecord が生成されるはず"); return
         }
         let dict = record.asDictionary()
         XCTAssertNil(dict["bs_explicit_count"], "0 のときは省略")

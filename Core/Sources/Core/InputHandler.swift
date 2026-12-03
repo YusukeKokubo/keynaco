@@ -196,15 +196,10 @@ public struct InputHandler {
     public var lastCommittedReading: String? = nil
     /// 現在変換セッションの打鍵蓄積。セッション終了（確定/Escape）でリセット。
     public var sessionTracker = InputSessionTracker()
-    /// 直近セッション終了後に `InputController` へ渡す記録（書き込み前）。
-    public var pendingSessionRecord: InputSessionRecord? = nil
-
-    /// `commitComposition` で Z1 ≠ confirmed を検出した直近 1 件。`InputController` が引き取って flush する。
-    public var pendingDivergenceRecord: CandidateDivergenceRecord? = nil
+    /// 操作中に溜まったホスト向けの記録。`InputEngine` が操作のたびに取り出して空にする。
+    public internal(set) var effects = InputEffects()
     /// 直近 `assembleCandidateList` で決定した初期行の理由。divergence log に `rawValue` で付与する。
     var lastInitialRowReason: InitialRowReason = .scoreOrder
-    /// 直近 `doBackspace` で `penalizeAll` が実行されたか。次キーで `InputController` が前セッション record に反映。
-    public var lastKeyDownDidPenalize = false
     /// 左文脈の解決結果。`LeftContextSource` で組み立て、`InputController` / サンドボックスが各 keyDown 前に設定。
     public var leftContext: LeftContext = .empty
     /// IMK surrounding キャッシュ。`.invalidated` は `LeftContextSource.applyPostKeyDown` が `.empty` に遷移させる。
@@ -299,7 +294,7 @@ public struct InputHandler {
         if candidate.isVisible, candidate.selectedRow < sessionTracker.maxObservedSelectedRow {
             anomaly.append("row_snapped_back")
         }
-        pendingSessionRecord = sessionTracker.makeSessionRecord(
+        effects.sessionRecord = sessionTracker.makeSessionRecord(
             ts: nowMs,
             reading: inputKey,
             committed: committedText,
@@ -343,7 +338,7 @@ public struct InputHandler {
         #else
         let scoredSources: [String]? = nil
         #endif
-        pendingDivergenceRecord = CandidateDivergenceRecord(
+        effects.divergenceRecord = CandidateDivergenceRecord(
             ts: nowMs,
             reading: reading,
             z1: z1,
@@ -389,6 +384,7 @@ public struct InputHandler {
             fullReading: fullReading
         )
         if !text.isEmpty {
+            effects.commits.append(CommittedWord(output: text, reading: state.finalizedText))
             if InputHandler.sentenceTerminators.contains(text) {
                 if !diaryBuffer.isEmpty {
                     db.recordDailyLog(output: diaryBuffer + text, appBundleID: currentAppBundleID)
@@ -497,7 +493,7 @@ public struct InputHandler {
                 fullReading: ctx.fullReading
             )
             lastConfirmedContext = nil
-            lastKeyDownDidPenalize = true
+            effects.penalized = true
         }
         guard handled else { return (false, .none) }
         // BS は読みを 1 戻す操作なので常に .whileTyping で rebuild する。
@@ -521,7 +517,7 @@ public struct InputHandler {
         let nowMs = Int(Date().timeIntervalSince1970 * 1000)
         var anomaly: [String] = []
         if reading.count >= 3 { anomaly.append("escaped_long") }
-        pendingSessionRecord = sessionTracker.makeSessionRecord(
+        effects.sessionRecord = sessionTracker.makeSessionRecord(
             ts: nowMs,
             reading: reading,
             committed: nil,

@@ -41,8 +41,8 @@ final class InputHandlerRowSnapTests: InputHandlerTestCase {
 
         // 確定（候補リスト row=0 が selectedText="かんじ" だとして模擬）
         press(keyCode: KeyCode.enter, candidateVisible: true, selectedRow: 0, selectedText: "かんじ")
-        guard let record = handler.pendingSessionRecord else {
-            XCTFail("Enter 確定で pendingSessionRecord が生成されるはず"); return
+        guard let record = handler.effects.sessionRecord else {
+            XCTFail("Enter 確定で effects.sessionRecord が生成されるはず"); return
         }
         XCTAssertTrue(record.anomaly.contains("row_snapped_back"),
                       "row 1 まで動かしたのに row=0 で確定したら row_snapped_back が立つはず: \(record.anomaly)")
@@ -56,8 +56,8 @@ final class InputHandlerRowSnapTests: InputHandlerTestCase {
         applyCandidateAction(handler.buildCandidateList(trigger: .explicit))
         press(keyCode: KeyCode.downArrow, candidateVisible: true)
         press(keyCode: KeyCode.enter, candidateVisible: true, selectedRow: 1, selectedText: "感じ")
-        guard let record = handler.pendingSessionRecord else {
-            XCTFail("Enter 確定で pendingSessionRecord が生成されるはず"); return
+        guard let record = handler.effects.sessionRecord else {
+            XCTFail("Enter 確定で effects.sessionRecord が生成されるはず"); return
         }
         XCTAssertFalse(record.anomaly.contains("row_snapped_back"),
                        "max=row=1 のとき anomaly は立たない: \(record.anomaly)")
@@ -69,8 +69,8 @@ final class InputHandlerRowSnapTests: InputHandlerTestCase {
         typeRomaji("kanzi")
         applyCandidateAction(handler.buildCandidateList(trigger: .explicit))
         press(keyCode: KeyCode.enter, candidateVisible: true, selectedRow: 0, selectedText: "感じ")
-        guard let record = handler.pendingSessionRecord else {
-            XCTFail("Enter 確定で pendingSessionRecord が生成されるはず"); return
+        guard let record = handler.effects.sessionRecord else {
+            XCTFail("Enter 確定で effects.sessionRecord が生成されるはず"); return
         }
         XCTAssertFalse(record.anomaly.contains("row_snapped_back"))
         XCTAssertEqual(record.maxObservedSelectedRow, 0)
@@ -86,8 +86,8 @@ final class InputHandlerRowSnapTests: InputHandlerTestCase {
         press(keyCode: KeyCode.downArrow, candidateVisible: true)
         press(keyCode: KeyCode.downArrow, candidateVisible: true)
         press(keyCode: KeyCode.enter, candidateVisible: true, selectedRow: 0, selectedText: "かんじ")
-        guard let record = handler.pendingSessionRecord else {
-            XCTFail("Enter 確定で pendingSessionRecord が生成されるはず"); return
+        guard let record = handler.effects.sessionRecord else {
+            XCTFail("Enter 確定で effects.sessionRecord が生成されるはず"); return
         }
         let dict = record.asDictionary()
         XCTAssertEqual(dict["max_observed_row"] as? Int, 2)

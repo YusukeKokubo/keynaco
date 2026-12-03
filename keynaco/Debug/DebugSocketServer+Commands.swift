@@ -473,9 +473,8 @@ extension DebugSocketServer {
         }
     }
     let insertedTexts = mockClient.consume()
-    for text in insertedTexts {
-        let reading = engine.handler.lastConfirmedContext?.input ?? engine.handler.lastCommittedReading ?? ""
-        schedulePOSClassification(output: text, reading: reading)
+    for commit in keyResult.effects.commits {
+        schedulePOSClassification(output: commit.output, reading: commit.reading)
     }
 
     var result = makeResponse(inserted: insertedTexts)

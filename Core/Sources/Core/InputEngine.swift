@@ -53,13 +53,7 @@ public final class InputEngine {
     public struct KeyDownResult: Sendable {
         public let consumed: Bool
         public let candidateAction: CandidateAction
-        /// この keyDown でクライアントに確定送出したテキスト（送出順）。
-        public let insertedTexts: [String]
-        /// この keyDown が確定直後 Backspace の `penalizeAll` を走らせたか。
-        public let penalized: Bool
-        /// `commitComposition` / `doEscape` が書いたセッション記録。
-        public let sessionRecord: InputSessionRecord?
-        public let divergenceRecord: CandidateDivergenceRecord?
+        public let effects: InputEffects
     }
 
     public func keyDown(_ key: KeyStroke, client: TextInputClient, environment env: Environment) -> KeyDownResult {
@@ -87,15 +81,7 @@ public final class InputEngine {
         )
         if !settled.keptPending { signpost.discardOpenFetch() }
 
-        let logs = drainLogs()
-        let result = KeyDownResult(
-            consumed: consumed,
-            candidateAction: action,
-            insertedTexts: recorder.insertedTexts,
-            penalized: handler.lastKeyDownDidPenalize,
-            sessionRecord: logs.sessionRecord,
-            divergenceRecord: logs.divergenceRecord
-        )
+        let result = KeyDownResult(consumed: consumed, candidateAction: action, effects: takeEffects())
 
         let composedHiraganaWasEmpty = composedHiraganaBefore.isEmpty
         let newSnapshot = composedHiraganaWasEmpty && !handler.state.composedHiragana.isEmpty
@@ -106,7 +92,7 @@ public final class InputEngine {
             action: action,
             client: recorder,
             composedHiraganaWasEmpty: composedHiraganaWasEmpty,
-            didInsertText: !recorder.insertedTexts.isEmpty,
+            didInsertText: recorder.didInsert,
             newIMKSnapshot: newSnapshot
         )
         env.renderCandidates(consumed ? action : .none, false)
@@ -141,18 +127,18 @@ public final class InputEngine {
 
     /// IMK の `commitComposition`（フォーカス移動・入力ソース切替）。表示中の選択で組成を確定し、文脈を捨てる。
     /// 組成ひらがな無しで候補だけ出とる状態（括弧モード以外）は確定せず `nil` を返す。
-    public func commitForDeactivation(client: TextInputClient) -> SessionLogs? {
+    public func commitForDeactivation(client: TextInputClient) -> InputEffects? {
         cancelAsyncWork()
         let session = handler.candidateSession
         guard !(session.isVisible && handler.state.composedHiragana.isEmpty && !session.isBracketMode) else {
             return nil
         }
         handler.commitComposition(client: client, candidate: session.makeContext(), trigger: .deactivate)
-        let logs = drainLogs()
+        let effects = takeEffects()
         handler.candidateSession.reset()
         LeftContextSource.resetCache(&handler.leftContextIMKCache)
         handler.leftContext = .empty
-        return logs
+        return effects
     }
 
     /// 候補ウィンドウの削除ボタン（キー経路外）。履歴から消して行を除く。marked text の同期はホストが行う。
@@ -163,21 +149,9 @@ public final class InputEngine {
         handler.candidateSession.removeCandidate(at: row)
     }
 
-    public struct SessionLogs: Sendable {
-        public let sessionRecord: InputSessionRecord?
-        public let divergenceRecord: CandidateDivergenceRecord?
-    }
-
-    /// `commitComposition` / `doEscape` が `InputHandler` に置いた記録を引き取る。
-    private func drainLogs() -> SessionLogs {
-        defer {
-            handler.pendingSessionRecord = nil
-            handler.pendingDivergenceRecord = nil
-        }
-        return SessionLogs(
-            sessionRecord: handler.pendingSessionRecord,
-            divergenceRecord: handler.pendingDivergenceRecord
-        )
+    private func takeEffects() -> InputEffects {
+        defer { handler.effects = InputEffects() }
+        return handler.effects
     }
 
     /// Space 押下で debounce を潰す前に rich キャッシュを温める。
@@ -261,17 +235,17 @@ public final class InputEngine {
     }
 }
 
-/// `handle()` 中の確定送出を記録する。didInsertText（IMK キャッシュ更新）と POS 分類の入力に使う。
+/// `handle()` 中の確定送出を記録する。didInsertText（IMK キャッシュ更新）の判定に使う。
 private final class InsertRecordingClient: TextInputClient {
     private let base: TextInputClient
-    private(set) var insertedTexts: [String] = []
+    private(set) var didInsert = false
 
     init(_ base: TextInputClient) {
         self.base = base
     }
 
     func insertText(_ text: String) {
-        insertedTexts.append(text)
+        didInsert = true
         base.insertText(text)
     }
 

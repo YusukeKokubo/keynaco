@@ -65,14 +65,16 @@ final class InputEngineTests: XCTestCase {
         }
     }
 
-    func testEnterReturnsInsertedTextAndSessionRecord() {
+    /// 文頭（確定履歴なし）の確定でも、POS 分類に渡す読みが付く（ISSUE261203）。
+    func testEnterReturnsCommitWithReadingAndSessionRecord() {
         let engine = makeEngine()
         type(engine, "ai")
         let result = press(engine, KeyCode.enter)
         XCTAssertTrue(result.consumed)
-        XCTAssertEqual(result.insertedTexts, ["あい"])
-        XCTAssertEqual(result.sessionRecord?.committed, "あい")
-        XCTAssertNil(engine.handler.pendingSessionRecord)
+        XCTAssertEqual(result.effects.commits, [CommittedWord(output: "あい", reading: "あい")])
+        XCTAssertEqual(result.effects.sessionRecord?.committed, "あい")
+        XCTAssertNil(engine.handler.effects.sessionRecord)
+        XCTAssertTrue(engine.handler.effects.commits.isEmpty)
         guard case .dismiss = renders.last?.action else {
             return XCTFail("enter should render .dismiss, got \(String(describing: renders.last))")
         }
@@ -111,7 +113,7 @@ final class InputEngineTests: XCTestCase {
         XCTAssertEqual(client.inserted, ["あい"])
         XCTAssertEqual(logs?.sessionRecord?.committed, "あい")
         XCTAssertFalse(engine.handler.state.isComposing)
-        XCTAssertNil(engine.handler.pendingSessionRecord)
+        XCTAssertNil(engine.handler.effects.sessionRecord)
     }
 
     func testDeleteCandidateRemovesHistoryAndRow() {

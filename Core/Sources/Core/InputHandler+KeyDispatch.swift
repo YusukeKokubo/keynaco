@@ -17,7 +17,6 @@ extension InputHandler {
         let isBackspace = keyCode == KeyCode.backspace || characters == "\u{08}"
         clearLastConfirmedContextUnlessBackspace(isBackspace: isBackspace)
 
-        lastKeyDownDidPenalize = false
         if !state.isComposing {
             sessionTracker.reset()
         } else {
