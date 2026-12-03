@@ -295,6 +295,12 @@ final class InputHandlerCompositionTests: InputHandlerTestCase {
         XCTAssertEqual(client.markedText, "こんやく")
     }
 
+    /// 打ち間違いの `kq` は英字のまま組成に残るが、続く打鍵は英単語扱いにせずローマ字として読む。
+    func testTypoLettersDoNotTurnFollowingRomajiIntoAsciiWord() {
+        typeRomaji("kqka")
+        XCTAssertEqual(client.markedText, "kqか")
+    }
+
     func testKonnnyakuProducesKonnyaku() {
         typeRomaji("konnnyaku")
         XCTAssertEqual(client.markedText, "こんにゃく")

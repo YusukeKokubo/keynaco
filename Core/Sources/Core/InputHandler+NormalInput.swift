@@ -125,8 +125,9 @@ public extension InputHandler {
     ) -> (consumed: Bool, candidateAction: CandidateAction)? {
         guard !state.composedHiragana.isEmpty && state.pendingRomaji.isEmpty
               && state.composedHiragana.allSatisfy({ $0.isASCII }) else { return nil }
-        // `7gatu` → `7月` 等: 数字だけの ASCII 組成のあとローマ字を ASCII 語として連結しない。
-        if state.composedHiragana.allSatisfy(\.isNumber),
+        // 英単語は Shift+英字（大文字）で始まる。大文字の無い ASCII 組成（`7gatu` の数字、打ち間違いの `kq`）の
+        // あとのローマ字は英単語として連結せず、ローマ字として読む。
+        if !state.composedHiragana.contains(where: \.isUppercase),
            Self.isRomajiLetters(chars) {
             return nil
         }
