@@ -20,6 +20,15 @@ final class AzooKeyAsyncSchedulerTests: XCTestCase {
         XCTAssertEqual(stub.lastRichCandidates, true)
     }
 
+    /// 共有 converter の live generation は 1 つなので、別クライアントの scheduler 同士で世代番号が重ならない。
+    func testSchedulersSharingConverterNeverIssueSameGeneration() {
+        let stub = RichFlagStub()
+        let a = AzooKeyAsyncScheduler()
+        let b = AzooKeyAsyncScheduler()
+        let issued = [a, b, a, b].map { $0.advanceForTest(converter: stub) }
+        XCTAssertEqual(Set(issued).count, issued.count)
+    }
+
     func testWarmRichCacheForExplicitCallsConverter() {
         let scheduler = AzooKeyAsyncScheduler()
         let stub = RichFlagStub()

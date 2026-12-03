@@ -122,6 +122,7 @@ public final class InputEngine {
         handler.ignoreNextModeSwitch = true
         handler.deferAzooKeyWhileTyping = true
         handler.candidateSession.reset()
+        handler.azooKeyConverter.resetLearningContext()
     }
 
     /// IMK の `commitComposition`（フォーカス移動・入力ソース切替）。表示中の選択で組成を確定し、文脈を捨てる。

@@ -7,6 +7,8 @@ import Foundation
 @MainActor
 public final class AzooKeyAsyncScheduler {
     public private(set) var candidateGeneration = 0
+    /// converter は全クライアントで共有し live generation を 1 つだけ持つので、世代番号は scheduler をまたいで一意にする。
+    private static var lastIssuedGeneration = 0
     /// keyDown ごとに進む連番（peek 計測用）。子音キーで据え置かれる `candidateGeneration` とは別物。
     public private(set) var keyDownSequence = 0
     private var pendingTask: Task<Void, Never>?
@@ -64,7 +66,8 @@ public final class AzooKeyAsyncScheduler {
     }
 
     private func advanceGeneration(converter: any AzooKeyConverting) -> Int {
-        candidateGeneration += 1
+        Self.lastIssuedGeneration += 1
+        candidateGeneration = Self.lastIssuedGeneration
         converter.setLiveGeneration(candidateGeneration)
         cancelPendingWork()
         return candidateGeneration

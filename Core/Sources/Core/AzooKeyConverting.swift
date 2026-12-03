@@ -18,6 +18,8 @@ public protocol AzooKeyConverting: AnyObject, Sendable {
     /// `candidateCache` の同期参照。ヒット時は非同期取得を待たず候補に使える。
     func peekCachedCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool) -> AzooKeyCachePeek?
     func commit(reading: String, text: String)
+    /// 直前の確定との連結学習を切る。converter は全クライアントで共有するので、入力先が変わるたびに呼ぶ。
+    func resetLearningContext()
     /// 確定済み `(reading, output)` に対応する AzooKey 辞書エントリの代表 `lcid` を返す。
     func lcidForCommitted(reading: String, output: String) -> Int?
     /// キャッシュから候補の canonical reading（ruby 連結）を返す。キャッシュミスの場合は nil。
@@ -46,6 +48,8 @@ extension AzooKeyConverting {
     }
 
     func setLiveGeneration(_ generation: Int) { _ = generation }
+
+    func resetLearningContext() {}
 
     func requestCandidates(hiragana: String) -> [AzooKeyCandidate] {
         requestCandidates(hiragana: hiragana, leftSideContext: nil, richCandidates: false, options: .default)
