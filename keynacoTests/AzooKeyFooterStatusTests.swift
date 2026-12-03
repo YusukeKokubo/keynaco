@@ -4,28 +4,23 @@ import KeynacoCore
 
 final class AzooKeyFooterStatusTests: XCTestCase {
 
-    private func session(
-        visible: Bool = true,
-        candidates: [String] = [],
-        bracketCandidates: [String]? = nil
-    ) -> CandidateSession {
+    private func session(candidates: [String] = [], bracketMode: Bool = false) -> CandidateSession {
         var s = CandidateSession()
+        if bracketMode { s.beginBracketMode() }
         s.apply(.show(
             rows: candidates.map { CandidateRow(text: $0, source: nil, trimsTrailingJoshi: false) },
             fixedEnd: 0
         ))
-        s.isVisible = visible
-        s.bracketCandidates = bracketCandidates
         return s
     }
 
     func testHiddenWhenNotVisible() {
-        let s = session(visible: false, candidates: ["漢字"])
+        let s = session(candidates: [])
         XCTAssertNil(AzooKeyFooterStatus.resolve(session: s, isAzooKeyPending: false))
     }
 
     func testHiddenInBracketMode() {
-        let s = session(candidates: ["("], bracketCandidates: ["(", ")"])
+        let s = session(candidates: ["(", ")"], bracketMode: true)
         XCTAssertNil(AzooKeyFooterStatus.resolve(session: s, isAzooKeyPending: false))
     }
 

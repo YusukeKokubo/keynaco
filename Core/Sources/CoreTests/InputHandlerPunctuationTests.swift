@@ -319,7 +319,7 @@ final class InputHandlerPunctuationTests: InputHandlerTestCase {
     }
 
     /// 括弧モード中に左右矢印（あるいは Cmd+key 等）を押すと default 分岐に落ちる。
-    /// `CandidateSession.endBracketMode()` で panel を閉じてから通常入力へ委譲する。
+    /// `CandidateSession.reset()` で panel を閉じてから通常入力へ委譲する。
     func testBracketModeLeftArrowResetsSession() {
         type(chars: "[", base: "[")
         XCTAssertTrue(handler.candidateSession.isVisible)

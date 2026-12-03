@@ -1,8 +1,6 @@
 import Foundation
 
 /// 候補パネルの操作フェーズ（`isVisible` × `isExplicitlySelected` の 3 状態）。
-///
-/// フィールド置換は Phase 5 まで見送り。`fixedEnd` / `rows` 等と常に連動するため。
 public enum CandidatePanelInteraction: Equatable, Sendable {
     case hidden
     /// 表示中だがユーザーは ↑↓/Space でまだ動かしていない（打鍵サジェスト・`.whileTyping` 表示）。
@@ -14,33 +12,34 @@ public enum CandidatePanelInteraction: Equatable, Sendable {
 /// 候補 UI の単一の正本。`InputHandler` が `CandidateAction` を返し、`InputController` が
 /// `apply` 後に `CandidateWindow.apply(_:layout:)` で描画する。
 ///
-/// ## `isVisible` / `isExplicitlySelected` のライフサイクル
+/// 表示中かどうかは行があるかどうかそのもの（`isVisible`）。明示選択・括弧モードは表示中にだけ意味を持ち、
+/// 行が空になると（`reset()`）一緒に落ちる。
 ///
-/// 不変条件: `isExplicitlySelected == true` ⇒ `isVisible == true`。
-///
-/// | 操作 | `isVisible` | `isExplicitlySelected` |
-/// |------|-------------|------------------------|
-/// | `apply(.show)`（候補非空） | `true` | `initialIsExplicitlySelected`（`.explicit` トリガのみ `true`） |
-/// | `apply(.selectNext)` / `.selectPrev` | 維持 | `true` |
-/// | `apply(.dismiss)` / `reset()` | `false` | `false` |
-/// | `removeCandidate` / `.deleteSelected` で空 | `false`（`reset()`） | `false` |
+/// | 操作 | `isExplicitlySelected` |
+/// |------|------------------------|
+/// | `apply(.show)`（候補非空） | `initialIsExplicitlySelected`（`.explicit` トリガのみ `true`） |
+/// | `apply(.selectNext)` / `.selectPrev` | `true` |
+/// | `apply(.dismiss)` / `reset()` / 最後の行の削除 | `false` |
 public struct CandidateSession: Sendable, Equatable {
 
     /// 候補行。テキスト・source・助詞トリム可否は行単位でまとめて持つ。
     public private(set) var rows: [CandidateRow] = []
     public var candidates: [String] { rows.map(\.text) }
     /// 論理表示中（`NSWindow.isVisible` とは別。候補パネルを出すべき状態）。
-    public var isVisible = false
+    public var isVisible: Bool { !rows.isEmpty }
     public var selectedRow = 0
-    public var isExplicitlySelected = false
+    /// ユーザーが ↑↓/Space で選んだか。非表示なら常に `false`。
+    public internal(set) var isExplicitlySelected: Bool {
+        get { isVisible && explicitSelection }
+        set { explicitSelection = newValue }
+    }
+    private var explicitSelection = false
     public var fixedEnd = 0
     /// AzooKey API が返した順序（LCID ソート前）。Zenzai 有効 + 左文脈ありの `.show` でのみ非空。
     /// 候補ウィンドウで「Zenzai のソート順位」を小さく表示するための情報。
     public var azooKeyApiOrder: [String] = []
-    /// 非 `nil` のとき括弧モード。候補リストはこの配列と同期する。
-    public var bracketCandidates: [String]? = nil
-
-    public var isBracketMode: Bool { bracketCandidates != nil }
+    /// 括弧候補（`(` → `（` `）` …）を出しとる。行が括弧候補そのもの。
+    public private(set) var isBracketMode = false
 
     /// `isVisible` と `isExplicitlySelected` から導出する操作フェーズ。
     public var panelInteraction: CandidatePanelInteraction {
@@ -67,40 +66,13 @@ public struct CandidateSession: Sendable, Equatable {
 
     public init() {}
 
-    /// 括弧候補モードへ入る。`apply(.show)` とセットで呼ぶ（`handleBracketChar` 経路）。
-    mutating func beginBracketMode(options: [String]) {
-        bracketCandidates = options
-    }
-
-    /// 括弧モードを終了し候補パネルを閉じる。`bracketCandidates = nil` の正本。
-    mutating func endBracketMode() {
-        reset()
-    }
-
-    /// `bracketCandidates` 直書きの代替。`nil` は常に `endBracketMode()` へ委譲する。
-    mutating func setBracketCandidates(_ value: [String]?) {
-        if let value = value {
-            bracketCandidates = value
-        } else {
-            endBracketMode()
-        }
+    /// 括弧候補モードへ入る。`apply(.show)` とセットで呼ぶ（`handleBracketChar` 経路）。抜けるのは `reset()`。
+    public mutating func beginBracketMode() {
+        isBracketMode = true
     }
 
     public mutating func reset() {
-        rows = []
-        isVisible = false
-        selectedRow = 0
-        isExplicitlySelected = false
-        fixedEnd = 0
-        azooKeyApiOrder = []
-        bracketCandidates = nil
-        enforceInvariants()
-    }
-
-    private mutating func enforceInvariants() {
-        if !isVisible {
-            isExplicitlySelected = false
-        }
+        self = CandidateSession()
     }
 
     /// 候補ウィンドウの削除ボタン用。行除去のみ。DB 削除と marked 同期は `InputController.onDelete` が行う。
@@ -117,7 +89,6 @@ public struct CandidateSession: Sendable, Equatable {
         } else {
             selectedRow = min(selectedRow, rows.count - 1)
         }
-        enforceInvariants()
     }
 
     /// `InputHandler` / デバッグソケットが返した `CandidateAction` を反映する。
@@ -127,11 +98,10 @@ public struct CandidateSession: Sendable, Equatable {
             break
         case .show(let newRows, let fe, let apiOrder, let initialExplicit):
             rows = newRows
-            isVisible = !newRows.isEmpty
             selectedRow = 0
             fixedEnd = fe
             azooKeyApiOrder = apiOrder
-            isExplicitlySelected = initialExplicit && isVisible
+            explicitSelection = initialExplicit
         case .dismiss:
             reset()
         case .selectNext:
@@ -146,6 +116,5 @@ public struct CandidateSession: Sendable, Equatable {
             guard isVisible else { break }
             removeRows(at: selectedRow)
         }
-        enforceInvariants()
     }
 }

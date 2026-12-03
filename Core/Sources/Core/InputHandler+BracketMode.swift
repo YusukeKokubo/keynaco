@@ -51,8 +51,7 @@ public extension InputHandler {
         candidate: CandidateContext,
         client: TextInputClient
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
-        let brackets = bracketCandidates!
-        let selectedText = candidate.selectedText ?? brackets[0]
+        let selectedText = candidate.selectedText ?? ""
 
         switch keyCode {
         case KeyCode.escape, KeyCode.backspace:
@@ -69,9 +68,8 @@ public extension InputHandler {
             return (true, .selectNext)
 
         default:
-            // 括弧を確定して通常入力へ。`endBracketMode()` で panel を閉じてから委譲する
-            // （`bracketCandidates = nil` だけでは `isVisible` が残る不整合が起きる）。
-            candidateSession.endBracketMode()
+            // 括弧を確定して通常入力へ。パネルを閉じてから委譲する。
+            candidateSession.reset()
             client.insertText(selectedText)
             return handleNormalInput(keyCode: keyCode, characters: characters, baseCharacters: baseCharacters,
                                       modifiers: modifiers, wasExplicitlySelected: false,

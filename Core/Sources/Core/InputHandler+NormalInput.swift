@@ -84,7 +84,7 @@ public extension InputHandler {
     ) -> (consumed: Bool, candidateAction: CandidateAction)? {
         guard let options = InputHandler.bracketOptions[chars] else { return nil }
         if !state.isComposing {
-            candidateSession.beginBracketMode(options: options)
+            candidateSession.beginBracketMode()
             return (true, .show(
                 rows: options.map { CandidateRow(text: $0, source: nil, trimsTrailingJoshi: false) },
                 fixedEnd: 0

@@ -188,10 +188,6 @@ public struct InputHandler {
     mutating func notePendingAzooKeyReading(_ reading: String?) {
         pendingAzooKeyReading = reading
     }
-    public var bracketCandidates: [String]? {
-        get { candidateSession.bracketCandidates }
-        set { candidateSession.setBracketCandidates(newValue) }
-    }
     public var isBracketMode: Bool { candidateSession.isBracketMode }
     /// 確定直後の Backspace を「誤変換の訂正」として扱うために保持する直前 1 件の学習キー。
     /// 不変条件: Backspace 以外のキー入力・ペナルティ実行後は `nil`。

@@ -58,22 +58,12 @@ final class CandidateSessionTests: XCTestCase {
         XCTAssertFalse(s.isExplicitlySelected)
     }
 
-    func testSetBracketCandidatesNilEndsBracketMode() {
+    func testDismissEndsBracketMode() {
         var s = CandidateSession()
-        s.beginBracketMode(options: ["「", "【"])
+        s.beginBracketMode()
         s.apply(.show(texts: ["「", "【"], fixedEnd: 0))
         XCTAssertTrue(s.isBracketMode)
-        s.setBracketCandidates(nil)
-        XCTAssertFalse(s.isBracketMode)
-        XCTAssertFalse(s.isVisible)
-        XCTAssertTrue(s.candidates.isEmpty)
-    }
-
-    func testEndBracketModeClosesPanel() {
-        var s = CandidateSession()
-        s.beginBracketMode(options: ["("])
-        s.apply(.show(texts: ["("], fixedEnd: 0))
-        s.endBracketMode()
+        s.apply(.dismiss)
         XCTAssertFalse(s.isBracketMode)
         XCTAssertFalse(s.isVisible)
     }

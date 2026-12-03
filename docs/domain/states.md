@@ -11,7 +11,7 @@
 | **組成中** | `composedHiragana` または `pendingRomaji` が非空 |
 | **候補サジェスト中** | 組成中 + 候補窓表示 + `isExplicitlySelected = false`（`.passive`） |
 | **候補選択中** | 組成中 + `isExplicitlySelected = true`（`.explicit`。↑↓ / Tab / Space リビルド後）|
-| **括弧モード** | `CandidateSession.bracketCandidates != nil`（`InputHandler.candidateSession`。組成空で `[`/`(`/`!`/`?`/`/`/`.`/`,` 等の記号キーを入力） |
+| **括弧モード** | `CandidateSession.isBracketMode`（`InputHandler.candidateSession`。組成空で `[`/`(`/`!`/`?`/`/`/`.`/`,` 等の記号キーを入力） |
 
 ## 状態遷移図
 
@@ -75,7 +75,7 @@ flowchart LR
 
 | `KeyDispatchMode` | 導出条件（`KeyDispatchInput.make`） |
 |-------------------|-----------------------------------|
-| `.bracket` | `CandidateSession.bracketCandidates != nil` |
+| `.bracket` | `CandidateSession.isBracketMode` |
 | `.ascii` | `isAsciiMode` |
 | `.candidatePanel` | 候補窓表示中（`candidateVisible`） |
 | `.composing` | 組成中（読み or pending ローマ字が非空）かつ上記以外 |
