@@ -23,14 +23,15 @@ struct CandidatePanelSnapshot: Equatable {
 
     init(model: CandidatePanelModel) {
         selectedRow = model.selectedRow
-        rows = model.candidates.indices.map { row in
+        let ranks = model.zenzaiRanks
+        rows = model.rows.indices.map { row in
             CandidateRowSnapshot(
-                text: model.candidates[row],
+                text: model.rows[row].text,
                 showsDelete: model.showsDeleteButton(at: row),
                 isHistory: model.isHistoryRow(row),
                 sectionLabel: model.sectionLabel(for: row),
                 showsSectionDivider: model.showsSectionDivider(at: row),
-                zenzaiRank: model.zenzaiRank(for: row)
+                zenzaiRank: ranks[model.rows[row].text]
             )
         }
     }

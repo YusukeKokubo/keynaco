@@ -30,10 +30,15 @@ struct CandidatePanelModel: Equatable {
 
     /// 候補行に対応する Zenzai 内部順位（1 始まり）。Zenzai 非アクティブ時 / 該当行が AzooKey 候補でないときは nil。
     func zenzaiRank(for row: Int) -> Int? {
-        guard !session.azooKeyApiOrder.isEmpty,
-              session.candidates.indices.contains(row) else { return nil }
-        let text = session.candidates[row]
-        return session.azooKeyApiOrder.firstIndex(of: text).map { $0 + 1 }
+        guard rows.indices.contains(row) else { return nil }
+        return zenzaiRanks[rows[row].text]
+    }
+
+    /// 全行の Zenzai 順位を 1 回で引く表（行ごとに apiOrder を線形探索しない）。
+    var zenzaiRanks: [String: Int] {
+        var ranks: [String: Int] = [:]
+        for (i, text) in session.azooKeyApiOrder.enumerated() where ranks[text] == nil { ranks[text] = i + 1 }
+        return ranks
     }
 
     func section(for row: Int) -> CandidateRowSection {

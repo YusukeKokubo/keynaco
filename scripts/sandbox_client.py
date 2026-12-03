@@ -58,5 +58,5 @@ def verify_build(head: str, state: dict) -> None:
     if commit in ("unknown", "") or commit != head:
         die(
             f"ERROR: stale keynaco binary (running={commit}, HEAD={head}).\n"
-            "  Run /deploy to rebuild."
+            "  Run /deploy debug to rebuild (Release builds have no debug socket)."
         )
