@@ -113,10 +113,10 @@ final class KeyDispatchTests: XCTestCase {
         )
     }
 
-    func testBracketBeatsModeSwitch() {
+    func testModeSwitchBeatsBracket() {
         XCTAssertEqual(
-            KeyDispatch.route(input(keyCode: KeyCode.eisu, isBracketMode: true, ignoreNextModeSwitch: true)),
-            .bracketMode
+            KeyDispatch.route(input(keyCode: KeyCode.eisu, isBracketMode: true)),
+            .modeSwitch(suppressEcho: false)
         )
     }
 }

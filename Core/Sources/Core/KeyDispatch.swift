@@ -72,11 +72,11 @@ enum KeyDispatch {
     ]
 
     static func route(_ input: KeyDispatchInput) -> KeyRoute {
-        if input.mode == .bracket { return .bracketMode }
-        if input.mode != .ascii, functionKeyCodes.contains(input.keyCode) { return .functionKey }
         if input.keyCode == KeyCode.eisu || input.keyCode == KeyCode.kana {
             return .modeSwitch(suppressEcho: input.ignoreNextModeSwitch)
         }
+        if input.mode == .bracket { return .bracketMode }
+        if input.mode != .ascii, functionKeyCodes.contains(input.keyCode) { return .functionKey }
         if input.mode == .ascii { return .asciiMode }
         if input.mode == .candidatePanel { return .candidateVisible }
         switch input.keyCode {

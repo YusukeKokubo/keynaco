@@ -51,7 +51,7 @@ extension InputHandler {
             return (consumed, consumed ? .dismiss : .none)
 
         case .modeSwitch(let suppressEcho):
-            return handleModeSwitchKey(keyCode: keyCode, suppressEcho: suppressEcho, client: client)
+            return handleModeSwitchKey(keyCode: keyCode, suppressEcho: suppressEcho, candidate: candidate, client: client)
 
         case .asciiMode:
             return handleAsciiModeKey(
@@ -90,16 +90,25 @@ extension InputHandler {
     private mutating func handleModeSwitchKey(
         keyCode: UInt16,
         suppressEcho: Bool,
+        candidate: CandidateContext,
         client: TextInputClient
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
         if suppressEcho { return (true, .none) }
-        if keyCode == KeyCode.eisu {
-            if state.isComposing { commitComposition(client: client) }
-            isAsciiMode = true
-        } else {
+        guard keyCode == KeyCode.eisu else {
             isAsciiMode = false
+            return (true, .none)
         }
-        return (true, .none)
+        // 英字モードに入る前に、括弧候補または組成中の読みを確定する（残すと英字が marked text を上書きする）。
+        var action: CandidateAction = .none
+        if isBracketMode {
+            client.insertText(candidate.selectedText ?? "")
+            action = .dismiss
+        } else if state.isComposing {
+            commitComposition(client: client)
+            action = .dismiss
+        }
+        isAsciiMode = true
+        return (true, action)
     }
 
     private mutating func handleAsciiModeKey(

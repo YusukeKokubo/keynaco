@@ -176,6 +176,24 @@ final class InputHandlerPunctuationTests: InputHandlerTestCase {
         XCTAssertFalse(handler.isBracketMode)
     }
 
+    /// 英数キー（Caps Lock も同じ経路）で英字モードに入ると、選んどる括弧を確定してから切り替える。
+    func testEisuInBracketModeCommitsBracketAndEntersAscii() {
+        type(chars: "[", base: "[")
+        _ = handleAndApply(keyCode: KeyCode.eisu, candidate: handler.candidateSession.makeContext())
+        XCTAssertEqual(client.inserted, ["「"])
+        XCTAssertEqual(client.markedText, "")
+        XCTAssertFalse(handler.isBracketMode)
+        XCTAssertTrue(handler.isAsciiMode)
+    }
+
+    func testEisuWhileComposingCommitsReadingAndEntersAscii() {
+        typeRomaji("ka")
+        _ = handleAndApply(keyCode: KeyCode.eisu)
+        XCTAssertEqual(client.inserted, ["か"])
+        XCTAssertFalse(handler.candidateSession.isVisible)
+        XCTAssertTrue(handler.isAsciiMode)
+    }
+
     func testBracketEscapeCancels() {
         type(chars: "[", base: "[")
         let ctx = CandidateContext(isVisible: true, selectedRow: 0, selectedText: "「")

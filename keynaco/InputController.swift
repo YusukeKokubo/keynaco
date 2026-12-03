@@ -226,11 +226,19 @@ class InputController: IMKInputController, @unchecked Sendable {
         guard let event = event else { return false }
 
         // Caps Lock でモード切替（LED ON = 英字モード、LED OFF = 日本語モード）。
-        // 英字モードに入る前に組成を確定する（英数キーと同じ。残すと英字が marked text の上に入る）。
+        // 英数/かなキーと同じ経路に流し、英字モードに入る前の確定（組成・括弧候補）を共有する。
         if event.type == .flagsChanged && event.keyCode == KeyCode.capsLock {
-            let toAscii = event.modifierFlags.contains(.capsLock)
-            if toAscii { commitComposition(sender) }
-            engine.handler.isAsciiMode = toAscii
+            let modeKey = event.modifierFlags.contains(.capsLock) ? KeyCode.eisu : KeyCode.kana
+            activeIMKClient = sender as AnyObject?
+            let adapter = IMKTextInputAdapter(sender)
+            let ic: InputController = self
+            nonisolated(unsafe) let imkSender: Any? = sender
+            MainActor.assumeIsolated {
+                _ = ic.runKeyDown(
+                    keyCode: modeKey, characters: nil, baseCharacters: nil, modifiers: [],
+                    adapter: adapter, imkSenderForSurrounding: imkSender
+                )
+            }
             return false
         }
 
