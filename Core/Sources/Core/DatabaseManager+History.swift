@@ -408,8 +408,11 @@ extension DatabaseManager {
         }
         guard !Self.isHiraganaPassthrough(reading: r, output: o) else { return }
         guard !Self.isTruncationCommit(reading: r, output: o) else { return }
+        // 読み出し・短い行の削除・upsert を 1 トランザクションに（途中で落ちても count を失わない・fsync 1 回）。
         dispatchWrite {
+            self.executeOnQueue("BEGIN")
             self.recordPrefixesOnQueue(reading: r, output: o, now: self.nowEpoch())
+            self.executeOnQueue("COMMIT")
         }
     }
 
