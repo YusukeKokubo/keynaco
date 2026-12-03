@@ -1,0 +1,110 @@
+import XCTest
+@testable import KeynacoCore
+@testable import KeynacoTestSupport
+
+/// 本番・サンドボックス共通の keyDown → 非同期候補到着までの流れ。
+@MainActor
+final class InputEngineTests: XCTestCase {
+    private var client: MockTextClient!
+    private var renders: [(action: CandidateAction, preferInPlaceRefresh: Bool)] = []
+
+    private func makeEngine(lines: [String] = ["漢字", "感じ"]) -> InputEngine {
+        let db = DatabaseManager(inMemory: true)
+        db.seedHiraganaPreferredWords()
+        var handler = InputHandler(db: db, azooKeyConverter: LinesStub(lines: lines))
+        handler.deferAzooKeyWhileTyping = true
+        client = MockTextClient()
+        renders = []
+        return InputEngine(handler: handler)
+    }
+
+    private var environment: InputEngine.Environment {
+        InputEngine.Environment(
+            resolveLeftContext: { _, _ in .empty },
+            surroundingSnapshot: { nil },
+            renderCandidates: { [weak self] action, inPlace in
+                self?.renders.append((action, inPlace))
+            }
+        )
+    }
+
+    @discardableResult
+    private func type(_ engine: InputEngine, _ romaji: String) -> InputEngine.KeyDownResult? {
+        var last: InputEngine.KeyDownResult?
+        for c in romaji {
+            let s = String(c)
+            last = engine.keyDown(
+                .init(keyCode: 0, characters: s, baseCharacters: s, modifiers: []),
+                client: client,
+                environment: environment
+            )
+        }
+        return last
+    }
+
+    private func press(_ engine: InputEngine, _ keyCode: UInt16) -> InputEngine.KeyDownResult {
+        engine.keyDown(
+            .init(keyCode: keyCode, characters: nil, baseCharacters: nil, modifiers: []),
+            client: client,
+            environment: environment
+        )
+    }
+
+    func testDeferredFetchArrivesAsPassiveCandidates() async {
+        let engine = makeEngine()
+        type(engine, "kanzi")
+        XCTAssertEqual(engine.handler.pendingAzooKeyReading, "かんじ")
+
+        let idle = await engine.scheduler.waitUntilIdle(timeoutNanoseconds: 1_000_000_000)
+        XCTAssertTrue(idle)
+        XCTAssertTrue(engine.handler.candidateSession.candidates.contains("漢字"))
+        XCTAssertEqual(engine.handler.candidateSession.panelInteraction, .passive)
+        XCTAssertEqual(client.markedText, "かんじ")
+        guard case .show = renders.last?.action else {
+            return XCTFail("async arrival should render .show, got \(String(describing: renders.last))")
+        }
+    }
+
+    func testEnterReturnsInsertedTextAndSessionRecord() {
+        let engine = makeEngine()
+        type(engine, "ai")
+        let result = press(engine, KeyCode.enter)
+        XCTAssertTrue(result.consumed)
+        XCTAssertEqual(result.insertedTexts, ["あい"])
+        XCTAssertEqual(result.sessionRecord?.committed, "あい")
+        XCTAssertNil(engine.handler.pendingSessionRecord)
+        guard case .dismiss = renders.last?.action else {
+            return XCTFail("enter should render .dismiss, got \(String(describing: renders.last))")
+        }
+    }
+
+    /// 未消費キーでも invalidated な IMK キャッシュは片付ける（ASCII 以外の矢印キー等）。
+    func testUnconsumedKeyStillClearsInvalidatedIMKCache() {
+        let engine = makeEngine()
+        engine.handler.leftContextIMKCache = .invalidated
+        let result = press(engine, KeyCode.leftArrow)
+        XCTAssertFalse(result.consumed)
+        XCTAssertFalse(engine.handler.leftContextIMKCache.isInvalidated)
+        guard case CandidateAction.none? = renders.last?.action else {
+            return XCTFail("unconsumed key renders .none, got \(String(describing: renders.last))")
+        }
+    }
+}
+
+private final class LinesStub: BaseAzooKeyStub, @unchecked Sendable {
+    let lines: [String]
+
+    init(lines: [String]) {
+        self.lines = lines
+        super.init()
+    }
+
+    override func requestCandidates(
+        hiragana: String,
+        leftSideContext: String?,
+        richCandidates: Bool,
+        options: AzooKeyFetchOptions
+    ) -> [AzooKeyCandidate] {
+        lines.map { AzooKeyCandidate.text($0) }
+    }
+}

@@ -6,7 +6,6 @@ import InputMethodKit
 
 final class IMKTextInputAdapter: TextInputClient, @unchecked Sendable {
     private let client: IMKTextInput?
-    private(set) var didInsertText = false
     #if DEBUG
     /// 直近の `setMarkedText` に渡したプレーンテキスト（IME サンドボックス用）。
     private(set) var lastMarkedText: String = ""
@@ -16,11 +15,7 @@ final class IMKTextInputAdapter: TextInputClient, @unchecked Sendable {
         self.client = sender as? IMKTextInput
     }
 
-    private(set) var lastInsertedText: String = ""
-
     func insertText(_ text: String) {
-        didInsertText = true
-        lastInsertedText = text
         // insertText は常に @MainActor の InputController 経由で呼ばれる
         #if DEBUG
         MainActor.assumeIsolated {

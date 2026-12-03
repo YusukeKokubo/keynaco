@@ -8,18 +8,18 @@ import InputMethodKit
 extension DebugSocketServer {
     func handleReset(cmd: [String: Any]) -> [String: Any] {
     cleanupSnapshot()
-    cancelAzooKeyAsyncWork()
-    handler.azooKeyConverter.latencyStats.reset()
+    engine.cancelAsyncWork()
+    engine.handler.azooKeyConverter.latencyStats.reset()
     let useRealDB = cmd["useRealDB"] as? Bool ?? false
     let converter = ZenzaiSettings.makeConverter()
     if useRealDB {
-        handler = InputHandler(db: DatabaseManager.shared, azooKeyConverter: converter)
+        engine.handler = InputHandler(db: DatabaseManager.shared, azooKeyConverter: converter)
     } else {
-        handler = InputHandler(db: DatabaseManager(inMemory: true), azooKeyConverter: converter)
+        engine.handler = InputHandler(db: DatabaseManager(inMemory: true), azooKeyConverter: converter)
     }
-    handler.deferAzooKeyWhileTyping = true
-    handler.isAsciiMode = false
-    handler.candidateSession.reset()
+    engine.handler.deferAzooKeyWhileTyping = true
+    engine.handler.isAsciiMode = false
+    engine.handler.candidateSession.reset()
     mockClient.reset()
     debugLeftContextOverride = nil
     IMESandboxWindow.shared.clearSandbox()
@@ -78,15 +78,15 @@ extension DebugSocketServer {
         )
     }
     let times = seed["times"] as? Int ?? 1
-    for _ in 0..<times { handler.db.debugSeedHistory(input: input, output: output) }
+    for _ in 0..<times { engine.handler.db.debugSeedHistory(input: input, output: output) }
     return Self.finalize(["ok": true], cmd: cmd)
     }
 
     /// `set_surrounding` / `set_left_context` 後に `leftSideContext` を再計算して返す共通ペイロード。
     func finalizeLeftContextCommand(cmd: [String: Any], extra: [String: Any] = [:]) -> [String: Any] {
         syncLeftSideContext()
-        var payload: [String: Any] = ["ok": true, "leftSideContext": handler.leftContext.combined]
-        payload["sessionTextBuffer"] = handler.sessionTextBuffer
+        var payload: [String: Any] = ["ok": true, "leftSideContext": engine.handler.leftContext.combined]
+        payload["sessionTextBuffer"] = engine.handler.sessionTextBuffer
         for (k, v) in extra { payload[k] = v }
         return Self.finalize(payload, cmd: cmd)
     }
@@ -449,29 +449,21 @@ extension DebugSocketServer {
     let base  = cmd["base"]  as? String ?? chars
     let mods  = NSEvent.ModifierFlags(rawValue: (cmd["mods"] as? UInt) ?? 0)
 
-    let composingTextWasEmpty = !handler.state.isComposing
-    let composedHiraganaWasEmpty = handler.state.composedHiragana.isEmpty
-    let pendingRomajiWasEmpty = handler.state.pendingRomaji.isEmpty
+    let composingTextWasEmpty = !engine.handler.state.isComposing
+    let composedHiraganaWasEmpty = engine.handler.state.composedHiragana.isEmpty
+    let pendingRomajiWasEmpty = engine.handler.state.pendingRomaji.isEmpty
     let backspacePenalizeOutput: String? = (
         keyCode == KeyCode.backspace
         && composingTextWasEmpty
         && composedHiraganaWasEmpty
         && pendingRomajiWasEmpty
-    ) ? handler.lastConfirmedContext?.output : nil
+    ) ? engine.handler.lastConfirmedContext?.output : nil
     syncLeftSideContext()
-    warmRichCacheBeforeExplicitIfNeeded(keyCode: keyCode)
-    azooKeyScheduler.recordKeyDown()
-    let composedHiraganaBefore = handler.state.composedHiragana
     let before = makeResponse(inserted: [])
-    let pre = KeyEventPipeline.preSnapshot(handler: handler)
-    let keyResult = KeyEventPipeline.runHandle(
-        handler: &handler,
-        keyCode: keyCode,
-        characters: chars,
-        baseCharacters: base,
-        modifiers: mods,
-        pre: pre,
-        client: mockClient
+    let keyResult = engine.keyDown(
+        .init(keyCode: keyCode, characters: chars, baseCharacters: base, modifiers: mods),
+        client: mockClient,
+        environment: sandboxEnvironment
     )
     if keyCode == KeyCode.backspace, !keyResult.consumed {
         if let output = backspacePenalizeOutput {
@@ -480,25 +472,9 @@ extension DebugSocketServer {
             mockClient.removeLastDocumentCharacter()
         }
     }
-    handler.applyPostKeyDownCandidateAndIMK(
-        action: keyResult.candidateAction,
-        client: mockClient
-    )
-    let settled = azooKeyScheduler.settleKeyDown(
-        composedHiraganaBefore: composedHiraganaBefore,
-        composedHiraganaAfter: handler.state.composedHiragana,
-        leftContextAfter: handler.leftContext.azooKeyValue,
-        requestedReading: handler.pendingAzooKeyReading,
-        consumed: keyResult.consumed,
-        converter: handler.azooKeyConverter
-    )
-    scheduleSandboxAzooKeyIfNeeded(
-        generation: settled.generation,
-        consumed: keyResult.consumed && !settled.keptPending
-    )
     let insertedTexts = mockClient.consume()
     for text in insertedTexts {
-        let reading = handler.lastConfirmedContext?.input ?? handler.lastCommittedReading ?? ""
+        let reading = engine.handler.lastConfirmedContext?.input ?? engine.handler.lastCommittedReading ?? ""
         schedulePOSClassification(output: text, reading: reading)
     }
 
@@ -506,9 +482,9 @@ extension DebugSocketServer {
     result["changed"] = Self.computeChangedFields(before: before, after: result)
     IMESandboxWindow.shared.appendSocketSnapshot(result, inserted: insertedTexts)
     if keyCode == 36 {
-    let stillComposing = !handler.state.composedHiragana.isEmpty
-        || handler.state.isComposing
-        || !handler.state.pendingRomaji.isEmpty
+    let stillComposing = !engine.handler.state.composedHiragana.isEmpty
+        || engine.handler.state.isComposing
+        || !engine.handler.state.pendingRomaji.isEmpty
     if !stillComposing {
         IMESandboxWindow.shared.finishCurrentLine()
     }
@@ -521,7 +497,7 @@ extension DebugSocketServer {
         guard let outputs = cmd["query_pos"] as? [String] else {
             return ["error": "query_pos must be an array of strings"]
         }
-        let entries = handler.db.fetchAllHistory()
+        let entries = engine.handler.db.fetchAllHistory()
         let map = Dictionary(grouping: entries, by: \.output)
         let results: [[String: Any]] = outputs.map { output in
             if let entry = map[output]?.first {
@@ -539,13 +515,13 @@ extension DebugSocketServer {
     }
 
     func handleStats(cmd: [String: Any]) -> [String: Any] {
-        let snap = handler.azooKeyConverter.latencyStats.snapshot()
+        let snap = engine.handler.azooKeyConverter.latencyStats.snapshot()
         return Self.finalize(["stats": snap.asDictionary()], cmd: cmd)
     }
 
     /// `{"diagnostics": true}` で直近 `assembleCandidateList` の入力・`initialText`・`scoredSources` 等を返す。
     func handleDiagnostics(cmd: [String: Any]) -> [String: Any] {
-        if let diag = handler.lastCandidateBuildDiagnostics {
+        if let diag = engine.handler.lastCandidateBuildDiagnostics {
             return Self.finalize(["diagnostics": diag.asDictionary()], cmd: cmd)
         }
         return Self.finalize(["diagnostics": NSNull()], cmd: cmd)
@@ -555,13 +531,13 @@ extension DebugSocketServer {
     func handleSetLatencyLabel(cmd: [String: Any]) -> [String: Any] {
         let raw = cmd["set_latency_label"]
         if raw is NSNull {
-            handler.azooKeyConverter.latencyStats.currentLabel = nil
+            engine.handler.azooKeyConverter.latencyStats.currentLabel = nil
             return Self.finalize(["ok": true, "label": NSNull()], cmd: cmd)
         }
         guard let label = raw as? String else {
             return Self.finalize(["error": "set_latency_label must be a string or null"], cmd: cmd)
         }
-        handler.azooKeyConverter.latencyStats.currentLabel = label
+        engine.handler.azooKeyConverter.latencyStats.currentLabel = label
         return Self.finalize(["ok": true, "label": label], cmd: cmd)
     }
 
@@ -581,12 +557,12 @@ extension DebugSocketServer {
     func handlePosBackfill(cmd: [String: Any]) -> [String: Any] {
         let payload = cmd["pos_backfill"]
         let limit = (payload as? [String: Any])?["limit"] as? Int
-        let remainingBefore = handler.db.countUnclassifiedHistoryOutputs()
+        let remainingBefore = engine.handler.db.countUnclassifiedHistoryOutputs()
         var result: POSBackfillResult!
         DispatchQueue.global(qos: .utility).sync {
-            result = AzooKeyPOSBackfill.run(db: handler.db, converter: posLookupConverter, limit: limit)
+            result = AzooKeyPOSBackfill.run(db: engine.handler.db, converter: posLookupConverter, limit: limit)
         }
-        let remainingAfter = handler.db.countUnclassifiedHistoryOutputs()
+        let remainingAfter = engine.handler.db.countUnclassifiedHistoryOutputs()
         return Self.finalize([
             "classified": result.classified,
             "skipped": result.skipped,
@@ -599,7 +575,7 @@ extension DebugSocketServer {
     // MARK: - benchmark
 
     /// `{"benchmark": {"sequence": "kanzi", "repeat": 200, "leftContext": ""}}` →
-    /// `handler.handle()` を直接計時して p50/p95/p99/max/mean を返す。
+    /// `engine.handler.handle()` を直接計時して p50/p95/p99/max/mean を返す。
     ///
     /// - `sequence`: 打鍵する文字列（デフォルト `"kanzi"`）
     /// - `repeat`: 繰り返し回数（デフォルト 200）
@@ -634,18 +610,18 @@ extension DebugSocketServer {
 
     private func configureBenchmarkConverter(leftContextStr: String) {
         let converter = ZenzaiSettings.makeConverter()
-        handler.azooKeyConverter = converter
-        handler.leftContext = leftContextStr.isEmpty
+        engine.handler.azooKeyConverter = converter
+        engine.handler.leftContext = leftContextStr.isEmpty
             ? .empty
             : LeftContext(sessionBuffer: "", imkBefore: nil, combined: leftContextStr)
     }
 
     private func resetBenchmarkIteration() {
-        handler.state = CompositionState()
-        handler.candidateSession.reset()
+        engine.handler.state = CompositionState()
+        engine.handler.candidateSession.reset()
         _ = mockClient.consume()
         mockClient.reset()
-        handler.isAsciiMode = false
+        engine.handler.isAsciiMode = false
     }
 
     private func benchmarkSimulateKey(
@@ -654,23 +630,11 @@ extension DebugSocketServer {
         baseCharacters: String? = nil
     ) {
         let base = baseCharacters ?? characters
-        syncLeftSideContext()
-        let generation = azooKeyScheduler.onKeyDown(converter: handler.azooKeyConverter)
-        let pre = KeyEventPipeline.preSnapshot(handler: handler)
-        let keyResult = KeyEventPipeline.runHandle(
-            handler: &handler,
-            keyCode: keyCode,
-            characters: characters,
-            baseCharacters: base,
-            modifiers: [],
-            pre: pre,
-            client: mockClient
+        _ = engine.keyDown(
+            .init(keyCode: keyCode, characters: characters, baseCharacters: base, modifiers: []),
+            client: mockClient,
+            environment: sandboxEnvironment
         )
-        handler.applyPostKeyDownCandidateAndIMK(
-            action: keyResult.candidateAction,
-            client: mockClient
-        )
-        scheduleSandboxAzooKeyIfNeeded(generation: generation, consumed: keyResult.consumed)
         _ = mockClient.consume()
     }
 
@@ -716,7 +680,7 @@ extension DebugSocketServer {
                 benchmarkSimulateKey(characters: String(ch))
             }
             if waitForPrefetch {
-                _ = await azooKeyScheduler.waitUntilIdle()
+                _ = await engine.scheduler.waitUntilIdle()
             }
             let t0 = CFAbsoluteTimeGetCurrent()
             benchmarkSimulateKey(keyCode: KeyCode.space, characters: " ", baseCharacters: " ")
@@ -752,7 +716,7 @@ extension DebugSocketServer {
             "sequence": sequence,
             "repeat": repeatCount,
             "totalKeys": count,
-            "zenzaiEnabled": handler.azooKeyConverter.isZenzaiEnabled,
+            "zenzaiEnabled": engine.handler.azooKeyConverter.isZenzaiEnabled,
             "leftContext": leftContextStr,
             "meanMs": mean,
             "p50Ms": pct(50),
@@ -771,7 +735,7 @@ extension DebugSocketServer {
         guard let c = AzooKeyPOSClassifier.classify(
             output: output, reading: reading, converter: posLookupConverter
         ) else { return }
-        handler.db.upsertPOSClassification(
+        engine.handler.db.upsertPOSClassification(
             output: output, reading: reading, pos: c.pos, lcid: c.lcid
         )
     }

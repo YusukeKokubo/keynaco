@@ -22,8 +22,9 @@ final class DebugSocketServer: @unchecked Sendable {
     }
 
     private var serverFd: Int32 = -1
-    var handler = InputHandler(db: DatabaseManager(inMemory: true), azooKeyConverter: ZenzaiSettings.makeConverter())
-    let azooKeyScheduler = AzooKeyAsyncScheduler()
+    let engine = InputEngine(
+        handler: InputHandler(db: DatabaseManager(inMemory: true), azooKeyConverter: ZenzaiSettings.makeConverter())
+    )
     /// 本番 InputController の変換 converter とロック競合しないよう Debug 専用インスタンスを使う。
     let posLookupConverter = AzooKeyConverter()
     let mockClient = SocketMockClient()
@@ -35,7 +36,7 @@ final class DebugSocketServer: @unchecked Sendable {
     nonisolated(unsafe) var snapshotURL: URL?
 
     private init() {
-        handler.deferAzooKeyWhileTyping = true
+        engine.handler.deferAzooKeyWhileTyping = true
     }
 
     deinit {
@@ -1037,7 +1038,7 @@ final class DebugSocketServer: @unchecked Sendable {
 
     func makeResponse(inserted: [String]) -> [String: Any] {
         syncLeftSideContext()
-        let snap = handler.snapshot(markedText: mockClient.markedText)
+        let snap = engine.handler.snapshot(markedText: mockClient.markedText)
 
         var dict: [String: Any] = [
             "inserted":           inserted,
@@ -1054,22 +1055,22 @@ final class DebugSocketServer: @unchecked Sendable {
             "candidates":         snap.candidates,
             "committedHistory":   snap.committedHistory,
             "sessionTextBuffer":  snap.sessionTextBuffer,
-            "isZenzaiEnabled":    handler.azooKeyConverter.isZenzaiEnabled,
-            "leftSideContext":    handler.leftContext.combined,
-            "lastCommittedReading": handler.lastCommittedReading as Any,
+            "isZenzaiEnabled":    engine.handler.azooKeyConverter.isZenzaiEnabled,
+            "leftSideContext":    engine.handler.leftContext.combined,
+            "lastCommittedReading": engine.handler.lastCommittedReading as Any,
             "surroundingAfter":   mockClient.documentAfter,
             "candidateEntries":   Self.makeCandidateEntries(
                 candidates: snap.candidates,
-                sources: handler.candidateSession.candidateSources,
-                azooKeyApiOrder: handler.candidateSession.azooKeyApiOrder
+                sources: engine.handler.candidateSession.candidateSources,
+                azooKeyApiOrder: engine.handler.candidateSession.azooKeyApiOrder
             ),
-            "pendingAzooKey":     azooKeyScheduler.hasPendingWork,
+            "pendingAzooKey":     engine.scheduler.hasPendingWork,
         ]
         if let footer = AzooKeyFooterStatus.resolve(
-            session: handler.candidateSession,
+            session: engine.handler.candidateSession,
             isAzooKeyPending: AzooKeyFooterStatus.isAzooKeyPending(
-                pendingReading: handler.pendingAzooKeyReading,
-                schedulerPending: azooKeyScheduler.hasPendingWork
+                pendingReading: engine.handler.pendingAzooKeyReading,
+                schedulerPending: engine.scheduler.hasPendingWork
             )
         ) {
             dict["azooKeyFooter"] = footer.rawValue
@@ -1126,26 +1127,26 @@ final class DebugSocketServer: @unchecked Sendable {
     /// `LeftContextSource.resolveSandbox` 経由。`makeResponse` 前に `syncLeftSideContext` で再計算（MARK「サンドボックス」参照）。
     func debugLeftContext() -> LeftContext {
         LeftContextSource.resolveSandbox(
-            sessionBuffer: handler.sessionTextBuffer,
+            sessionBuffer: engine.handler.sessionTextBuffer,
             documentBefore: mockClient.documentBefore,
             override: debugLeftContextOverride
         )
     }
 
-    /// `makeResponse` / キー処理前に `handler.leftContext` を最新化する。
+    /// `makeResponse` / キー処理前に `engine.handler.leftContext` を最新化する。
     func syncLeftSideContext() {
-        handler.leftContext = debugLeftContext()
+        engine.handler.leftContext = debugLeftContext()
     }
 
     private func updateMockMarkedText() {
-        let session = handler.candidateSession
+        let session = engine.handler.candidateSession
         let text = MarkedTextSync.resolve(
-            isBracketMode: handler.isBracketMode,
+            isBracketMode: engine.handler.isBracketMode,
             candidateVisible: session.isVisible,
             isExplicitlySelected: session.isExplicitlySelected,
-            composedHiragana: handler.state.composedHiragana,
-            pendingRomaji: handler.state.pendingRomaji,
-            composingText: handler.state.composingText,
+            composedHiragana: engine.handler.state.composedHiragana,
+            pendingRomaji: engine.handler.state.pendingRomaji,
+            composingText: engine.handler.state.composingText,
             selectedCandidate: session.selectedText
         )
         mockClient.setMarkedText(text, selectionRange: NSRange(location: text.count, length: 0))

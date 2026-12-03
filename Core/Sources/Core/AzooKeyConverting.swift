@@ -13,7 +13,7 @@ public protocol AzooKeyConverting: AnyObject, Sendable {
         leftSideContext: String?,
         options: AzooKeyFetchOptions
     ) async -> FetchRequestOutcome
-    /// `AzooKeyAsyncScheduler.onKeyDown` から呼ぶ live generation の正本。
+    /// `AzooKeyAsyncScheduler.settleKeyDown` が世代を進めるたびに呼ぶ live generation の正本。
     func setLiveGeneration(_ generation: Int)
     /// `candidateCache` の同期参照。ヒット時は非同期取得を待たず候補に使える。
     func peekCachedCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool) -> AzooKeyCachePeek?

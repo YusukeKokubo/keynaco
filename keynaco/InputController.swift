@@ -8,12 +8,11 @@ import InputMethodKit
 @MainActor
 class InputController: IMKInputController, @unchecked Sendable {
 
-    lazy var handler: InputHandler = {
+    lazy var engine: InputEngine = {
         var h = InputHandler(azooKeyConverter: ZenzaiSettings.makeConverter())
         h.deferAzooKeyWhileTyping = true
-        return h
+        return InputEngine(handler: h)
     }()
-    let azooKeyScheduler = AzooKeyAsyncScheduler()
     /// Zenzai 設定変更時に `AzooKeyConverter` を差し替える（IMK の `init` は nonisolated のため `unsafe`）
     nonisolated(unsafe) private var zenzaiSettingsObserver: NSObjectProtocol?
     nonisolated(unsafe) private var hiraganaPreferredObserver: NSObjectProtocol?
@@ -29,7 +28,7 @@ class InputController: IMKInputController, @unchecked Sendable {
     override init!(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
         super.init(server: server, delegate: delegate, client: inputClient)
         let version = AppVersion.logLabel
-        handler.azooKeyConverter.fetchLogger.appVersion = version
+        engine.handler.azooKeyConverter.fetchLogger.appVersion = version
         let ic = self
         MainActor.assumeIsolated {
             ic.candidateWindow = CandidateWindow(
@@ -40,9 +39,9 @@ class InputController: IMKInputController, @unchecked Sendable {
             ic.candidateWindow.onDelete = { [weak ic] (text: String, row: Int) in
                 MainActor.assumeIsolated {
                     guard let ic else { return }
-                    ic.handler.db.deleteHistory(output: text)
-                    ic.handler.invalidateLocalSourcesCache()
-                    ic.handler.candidateSession.removeCandidate(at: row)
+                    ic.engine.handler.db.deleteHistory(output: text)
+                    ic.engine.handler.invalidateLocalSourcesCache()
+                    ic.engine.handler.candidateSession.removeCandidate(at: row)
                     ic.candidateWindow.apply(
                         ic.makeCandidatePanelModel(),
                         layout: .refreshInPlace
@@ -66,7 +65,7 @@ class InputController: IMKInputController, @unchecked Sendable {
             queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.handler.hiraganaPreferredSet = DatabaseManager.shared.fetchHiraganaPreferredSet()
+                self?.engine.handler.hiraganaPreferredSet = DatabaseManager.shared.fetchHiraganaPreferredSet()
             }
         }
     }
@@ -82,8 +81,8 @@ class InputController: IMKInputController, @unchecked Sendable {
 
     @MainActor
     private func reloadAzooKeyConverterFromSettings() {
-        cancelAzooKeyAsyncWork()
-        handler.azooKeyConverter = ZenzaiSettings.makeConverter()
+        engine.cancelAsyncWork()
+        engine.handler.azooKeyConverter = ZenzaiSettings.makeConverter()
     }
 
     // MARK: - ライフサイクル
@@ -116,33 +115,33 @@ class InputController: IMKInputController, @unchecked Sendable {
         super.activateServer(sender)
         let ic = self
         MainActor.assumeIsolated {
-            ic.cancelAzooKeyAsyncWork()
-            ic.handler.state = CompositionState()
-            ic.handler.invalidateMarkedTextSyncCache()
-            ic.handler.committedHistory = []
-            ic.handler.sessionTextBuffer = ""
-            LeftContextSource.resetCache(&ic.handler.leftContextIMKCache)
-            ic.handler.leftContext = .empty
-            ic.handler.ignoreNextModeSwitch = true
-            ic.handler.deferAzooKeyWhileTyping = true
-            ic.handler.candidateSession.reset()
-            ic.handler.currentAppBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            ic.engine.cancelAsyncWork()
+            ic.engine.handler.state = CompositionState()
+            ic.engine.handler.invalidateMarkedTextSyncCache()
+            ic.engine.handler.committedHistory = []
+            ic.engine.handler.sessionTextBuffer = ""
+            LeftContextSource.resetCache(&ic.engine.handler.leftContextIMKCache)
+            ic.engine.handler.leftContext = .empty
+            ic.engine.handler.ignoreNextModeSwitch = true
+            ic.engine.handler.deferAzooKeyWhileTyping = true
+            ic.engine.handler.candidateSession.reset()
+            ic.engine.handler.currentAppBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
             ic.candidateWindow.dismiss()
         }
     }
 
     override func deactivateServer(_ sender: Any!) {
-        cancelAzooKeyAsyncWork()
-        handler.flushDiaryBuffer()
+        engine.cancelAsyncWork()
+        engine.handler.flushDiaryBuffer()
         commitComposition(sender)
         let version = AppVersion.logLabel
-        handler.azooKeyConverter.latencyStats.appendToLogForced(
+        engine.handler.azooKeyConverter.latencyStats.appendToLogForced(
             fileURL: DatabaseManager.latencyLogURL,
             appVersion: version
         )
         inputQualityLogger.flushForced()
         divergenceLogger.flushForced()
-        handler.azooKeyConverter.fetchLogger.flushForced()
+        engine.handler.azooKeyConverter.fetchLogger.flushForced()
         super.deactivateServer(sender)
     }
 
@@ -150,32 +149,29 @@ class InputController: IMKInputController, @unchecked Sendable {
     @MainActor
     private func syncMarkedTextToActiveClient() {
         guard let activeIMKClient else { return }
-        handler.syncMarkedText(client: IMKTextInputAdapter(activeIMKClient))
+        engine.handler.syncMarkedText(client: IMKTextInputAdapter(activeIMKClient))
     }
 
-    /// 候補ウィンドウ更新のみ。session / marked は `InputHandler.applyPostKeyDownCandidateAndIMK` が担当。
-    ///
-    /// - Parameter preferInPlaceRefresh: 既に表示中なら `.present` せず内容だけ差し替える（AzooKey 非同期到着用）。
     @MainActor
     func makeCandidatePanelModel() -> CandidatePanelModel {
-        let session = handler.candidateSession
+        let session = engine.handler.candidateSession
         return CandidatePanelModel(
             session: session,
             azooKeyFooter: AzooKeyFooterStatus.resolve(
                 session: session,
                 isAzooKeyPending: AzooKeyFooterStatus.isAzooKeyPending(
-                    pendingReading: handler.pendingAzooKeyReading,
-                    schedulerPending: azooKeyScheduler.hasPendingWork
+                    pendingReading: engine.handler.pendingAzooKeyReading,
+                    schedulerPending: engine.scheduler.hasPendingWork
                 )
             )
         )
     }
 
     @MainActor
-    func applyCandidateWindowEffects(
+    private func renderCandidateWindow(
         action: CandidateAction,
         adapter: IMKTextInputAdapter,
-        preferInPlaceRefresh: Bool = false
+        preferInPlaceRefresh: Bool
     ) {
         let panel = makeCandidatePanelModel()
         switch action {
@@ -194,59 +190,10 @@ class InputController: IMKInputController, @unchecked Sendable {
                 candidateWindow.apply(panel, layout: .present(near: adapter.cursorRect()))
             }
         }
-    }
-
-    /// キー処理後の副作用。候補 / IMK は Core、ウィンドウ・POS は本ファイル。
-    @MainActor
-    private func applyPostKeyDownEffects(
-        consumed: Bool,
-        action: CandidateAction,
-        adapter: IMKTextInputAdapter,
-        composedHiraganaWasEmpty: Bool,
-        imkSenderForSurrounding: Any?,
-        keydownGeneration: Int
-    ) {
-        var newSnapshot: IMKSurroundingSnapshot?
-        if composedHiraganaWasEmpty && !handler.state.composedHiragana.isEmpty {
-            // Space での再取得は冗長のため行わない（カーソル移動は location 不一致で無効化）。
-            if let ctx = SurroundingIMKContext.fetch(from: imkSenderForSurrounding) {
-                let loc = adapter.selectedRange().location
-                if loc != NSNotFound {
-                    newSnapshot = IMKSurroundingSnapshot(location: loc, before: ctx.before, after: ctx.after)
-                }
-            }
-        }
-
-        var imkCache = handler.leftContextIMKCache
-        handler.applyPostKeyDownCandidateAndIMK(
-            consumed: consumed,
-            action: action,
-            client: adapter,
-            composedHiraganaWasEmpty: composedHiraganaWasEmpty,
-            didInsertText: adapter.didInsertText,
-            imkCache: &imkCache,
-            newIMKSnapshot: newSnapshot
-        )
-        handler.leftContextIMKCache = imkCache
-
-        if consumed {
-            applyCandidateWindowEffects(action: action, adapter: adapter)
-        }
         // 候補ウィンドウは session の可視性に追随する。consumed=false 経路（矢印キー・Cmd+key 等）で
         // session が hidden になってもウィンドウだけ残るケースを潰す（ISSUE: 括弧モード+矢印キー）。
-        if !handler.candidateSession.isVisible && candidateWindow.isVisible {
+        if !engine.handler.candidateSession.isVisible && candidateWindow.isVisible {
             candidateWindow.dismiss()
-        }
-        KeydownLatencySignpost.endPeekUpdate(
-            generation: keydownGeneration,
-            stats: handler.azooKeyConverter.latencyStats
-        )
-
-        if adapter.didInsertText {
-            schedulePOSClassification(
-                output: adapter.lastInsertedText,
-                reading: handler.lastCommittedReading ?? ""
-            )
         }
     }
 
@@ -259,50 +206,39 @@ class InputController: IMKInputController, @unchecked Sendable {
         adapter: IMKTextInputAdapter,
         imkSenderForSurrounding: Any?
     ) -> Bool {
-        handler.leftContext = LeftContextSource.resolveProduction(
-            sessionBuffer: handler.sessionTextBuffer,
-            cache: &handler.leftContextIMKCache,
-            cursorLocation: adapter.selectedRange().location
+        let result = engine.keyDown(
+            .init(keyCode: keyCode, characters: characters, baseCharacters: baseCharacters, modifiers: modifiers),
+            client: adapter,
+            environment: keyDownEnvironment(adapter: adapter, imkSenderForSurrounding: imkSenderForSurrounding)
         )
-        warmRichCacheBeforeExplicitIfNeeded(keyCode: keyCode)
-        let keyDownID = azooKeyScheduler.recordKeyDown()
-        KeydownLatencySignpost.onKeyDown(keyDownID: keyDownID)
-        let composedHiraganaBefore = handler.state.composedHiragana
-        let pre = KeyEventPipeline.preSnapshot(handler: handler)
-        let keyResult = KeyEventPipeline.runHandle(
-            handler: &handler,
-            keyCode: keyCode,
-            characters: characters,
-            baseCharacters: baseCharacters,
-            modifiers: modifiers,
-            pre: pre,
-            client: adapter
+        flushPendingInputRecord(penalized: result.penalized)
+        absorbLogs(sessionRecord: result.sessionRecord, divergenceRecord: result.divergenceRecord)
+        if let output = result.insertedTexts.last {
+            schedulePOSClassification(output: output, reading: engine.handler.lastCommittedReading ?? "")
+        }
+        return result.consumed
+    }
+
+    private func keyDownEnvironment(adapter: IMKTextInputAdapter, imkSenderForSurrounding: Any?) -> InputEngine.Environment {
+        InputEngine.Environment(
+            resolveLeftContext: { sessionBuffer, cache in
+                LeftContextSource.resolveProduction(
+                    sessionBuffer: sessionBuffer,
+                    cache: &cache,
+                    cursorLocation: adapter.selectedRange().location
+                )
+            },
+            surroundingSnapshot: {
+                // Space での再取得は冗長のため行わない（カーソル移動は location 不一致で無効化）。
+                guard let ctx = SurroundingIMKContext.fetch(from: imkSenderForSurrounding) else { return nil }
+                let loc = adapter.selectedRange().location
+                guard loc != NSNotFound else { return nil }
+                return IMKSurroundingSnapshot(location: loc, before: ctx.before, after: ctx.after)
+            },
+            renderCandidates: { [weak self] action, preferInPlaceRefresh in
+                self?.renderCandidateWindow(action: action, adapter: adapter, preferInPlaceRefresh: preferInPlaceRefresh)
+            }
         )
-        let settled = azooKeyScheduler.settleKeyDown(
-            composedHiraganaBefore: composedHiraganaBefore,
-            composedHiraganaAfter: handler.state.composedHiragana,
-            leftContextAfter: handler.leftContext.azooKeyValue,
-            requestedReading: handler.pendingAzooKeyReading,
-            consumed: keyResult.consumed,
-            converter: handler.azooKeyConverter
-        )
-        if !settled.keptPending { KeydownLatencySignpost.discardOpenFetch() }
-        flushPendingInputRecord(penalized: handler.lastKeyDownDidPenalize)
-        absorbPendingLogsFromHandler()
-        applyPostKeyDownEffects(
-            consumed: keyResult.consumed,
-            action: keyResult.candidateAction,
-            adapter: adapter,
-            composedHiraganaWasEmpty: keyResult.composedHiraganaWasEmpty,
-            imkSenderForSurrounding: imkSenderForSurrounding,
-            keydownGeneration: keyDownID
-        )
-        scheduleAzooKeyReplacementIfNeeded(
-            generation: settled.generation,
-            consumed: keyResult.consumed && !settled.keptPending,
-            adapter: adapter
-        )
-        return keyResult.consumed
     }
 
     // MARK: - イベントハンドリング
@@ -312,7 +248,7 @@ class InputController: IMKInputController, @unchecked Sendable {
 
         // Caps Lock でモード切替（LED ON = 英字モード、LED OFF = 日本語モード）
         if event.type == .flagsChanged && event.keyCode == KeyCode.capsLock {
-            handler.isAsciiMode = event.modifierFlags.contains(.capsLock)
+            engine.handler.isAsciiMode = event.modifierFlags.contains(.capsLock)
             return false
         }
 
@@ -360,20 +296,25 @@ class InputController: IMKInputController, @unchecked Sendable {
         let adapter = IMKTextInputAdapter(sender)
         let ic = self
         MainActor.assumeIsolated {
-            ic.cancelAzooKeyAsyncWork()
-            let session = ic.handler.candidateSession
+            ic.engine.cancelAsyncWork()
+            let session = ic.engine.handler.candidateSession
             guard !(
                 session.isVisible
-                    && ic.handler.state.composedHiragana.isEmpty
+                    && ic.engine.handler.state.composedHiragana.isEmpty
                     && !session.isBracketMode
             ) else { return }
-            ic.handler.commitComposition(client: adapter, candidate: session.makeContext(), trigger: .deactivate)
+            ic.engine.handler.commitComposition(client: adapter, candidate: session.makeContext(), trigger: .deactivate)
             ic.flushPendingInputRecord()
-            ic.absorbPendingLogsFromHandler()
+            ic.absorbLogs(
+                sessionRecord: ic.engine.handler.pendingSessionRecord,
+                divergenceRecord: ic.engine.handler.pendingDivergenceRecord
+            )
+            ic.engine.handler.pendingSessionRecord = nil
+            ic.engine.handler.pendingDivergenceRecord = nil
             ic.flushPendingInputRecord()
-            ic.handler.candidateSession.reset()
-            LeftContextSource.resetCache(&ic.handler.leftContextIMKCache)
-            ic.handler.leftContext = .empty
+            ic.engine.handler.candidateSession.reset()
+            LeftContextSource.resetCache(&ic.engine.handler.leftContextIMKCache)
+            ic.engine.handler.leftContext = .empty
             ic.candidateWindow.dismiss()
         }
     }
@@ -390,19 +331,18 @@ class InputController: IMKInputController, @unchecked Sendable {
 
     /// 確定ごとに latency セッションをフラッシュ試行（閾値未達なら no-op）。
     private func tryFlushLatencyLog() {
-        handler.azooKeyConverter.latencyStats.appendToLog(
+        engine.handler.azooKeyConverter.latencyStats.appendToLog(
             fileURL: DatabaseManager.latencyLogURL,
             appVersion: AppVersion.logLabel
         )
     }
 
-    private func absorbPendingLogsFromHandler() {
-        let logs = KeyEventPipeline.drainPendingLogs(from: &handler)
-        if let record = logs.sessionRecord {
-            pendingInputRecord = record
+    private func absorbLogs(sessionRecord: InputSessionRecord?, divergenceRecord: CandidateDivergenceRecord?) {
+        if let sessionRecord {
+            pendingInputRecord = sessionRecord
         }
-        if let divergence = logs.divergenceRecord {
-            divergenceLogger.append(record: divergence, appVersion: AppVersion.logLabel)
+        if let divergenceRecord {
+            divergenceLogger.append(record: divergenceRecord, appVersion: AppVersion.logLabel)
         }
     }
 

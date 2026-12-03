@@ -100,7 +100,7 @@ Instruments は IME では実用的でない（UI にフォーカスが奪われ
 
 - `InputHandler`（純粋 Swift struct）+ `MockTextClient` でユニットテストする
 - `ScenarioRegressionTests.swift`: 具体的な入力シーケンス×期待出力のリグレッションテスト（worked example の正本）
-- **E2E 動作確認**: 状態（Bracket モード等）に依存する機能変更後は `/keynaco-ime-sandbox` スキルで実機相当の検証を行う（ユニットテストだけではパイプラインのタイミングバグを見逃す）。sandbox で通常文字を送るには `{"type_string": "k"}` を使う（`{"key": "k"}` は特殊キーのみ有効）
+- **E2E 動作確認**: 状態（Bracket モード等）に依存する機能変更後は `/keynaco-ime-sandbox` スキルで実機相当の検証を行う（keyDown → 非同期到着の順序は `InputEngineTests` でスタブ converter 越しに書ける。sandbox は実辞書・Zenzai 込みの確認用）。sandbox で通常文字を送るには `{"type_string": "k"}` を使う（`{"key": "k"}` は特殊キーのみ有効）
 - **prefix focus / 履歴シードの sandbox**: `type_string` → `wait_azoo_key` → `state` で `selectedText` を見る（`seed_history` は `pos`/`lcid` 無し。final を `wait_azoo_key` だけにしない）
 
 ## ローマ字分解（エージェント向け）
@@ -114,7 +114,7 @@ Instruments は IME では実用的でない（UI にフォーカスが奪われ
 
 ## キー入力の挙動（特殊ケース）
 
-- **keyDown の pre/post 読み分け**: 本番・sandbox・benchmark は `KeyEventPipeline.preSnapshot` → `runHandle(pre:)` で固定する。`handle()` に渡す `candidate` は pre 時点の `candidateSession.makeContext()`。新しい keyDown 経路を足すときはこのパイプラインを通すこと（手書きの pre 退避を増やさない）。
+- **keyDown の経路は `InputEngine.keyDown` だけ**: 本番・sandbox・benchmark とも `InputEngine` を通す。ホストごとの差は `InputEngine.Environment`（左文脈・IMK surrounding・候補ウィンドウ描画）に閉じ込め、keyDown の前後処理や非同期候補の適用をホスト側に書き足さない（PLAN260704 で前段だけ共有した結果、3 経路がずれた）。
 - **Shift+英字（日本語モード、組成前）**: 英字単語モードを開始（`GitHub` 等の混在ケース用）。`InputHandlerAsciiTests.swift` 参照。
 - **英数キー（keyCode 102）**: 組成中なら確定してASCIIモードへ。`ignoreNextModeSwitch` は **`activateServer` 直後に IMK が echo する英数/かなを 1 回無視**（入力ソース切替キーの余韻。英数押下の二重送信ではない）
 - **`baseCharacters` vs `characters`**: Shift押下時、`characters`はシフト文字（`>`）、`baseCharacters`は素文字（`.`）。Shift+`,`/`.` は `characters` が `<`/`>` となり Bracket モード（`＜`/`＞` 候補）に入る

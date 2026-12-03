@@ -44,7 +44,7 @@ import Foundation
 //
 // - `mockClient.documentBefore` ← `set_surrounding.before`（location 概念なし・常に有効）
 // - `debugLeftContextOverride` ← `set_left_context`（非 nil なら resolver をバイパス）
-// - キー処理後の候補/marked は `InputHandler.applyPostKeyDownCandidateAndIMK`（sandbox オーバーロード）
+// - キー処理後の候補/marked・IMK キャッシュ更新は本番と同じ `InputEngine.keyDown`（キャッシュは更新されるが sandbox の解決では読まない）
 // - `makeResponse` / キー処理前の `syncLeftSideContext` で `handler.leftContext` を再計算
 // - `set_surrounding` / `set_left_context` も `syncLeftSideContext` 後に `leftSideContext` を返す
 // - `documentBefore` が `sessionTextBuffer` の内容を既に含む場合、結合結果に短い重複が出ることがある（本番 IMK も同様）

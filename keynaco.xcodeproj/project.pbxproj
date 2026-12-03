@@ -10,9 +10,6 @@
 		1E56EE2F7C8423BCA958B85A /* DebugSocketServer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65C24D0073941540F51238C4 /* DebugSocketServer.swift */; };
 		D0A1B2C3D4E5F60718293A01 /* DebugSocketServer+Commands.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1B2C3D4E5F60718293A02 /* DebugSocketServer+Commands.swift */; };
 		A260612F60718293A4B5C6D05 /* DebugSocketServer+AzooKeyAsync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A260612F60718293A4B5C6D06 /* DebugSocketServer+AzooKeyAsync.swift */; };
-		A260612F60718293A4B5C6D01 /* AzooKeyAsyncScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A260612F60718293A4B5C6D02 /* AzooKeyAsyncScheduler.swift */; };
-		A260612F60718293A4B5C6D03 /* InputController+AzooKeyAsync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A260612F60718293A4B5C6D04 /* InputController+AzooKeyAsync.swift */; };
-		B260617B60718293A4B5C6D01 /* KeydownLatencySignpost.swift in Sources */ = {isa = PBXBuildFile; fileRef = B260617B60718293A4B5C6D02 /* KeydownLatencySignpost.swift */; };
 		A1B2C3D4E5F6071829ABCD01 /* DebugPOSClassifierV2.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F6071829ABCD02 /* DebugPOSClassifierV2.swift */; };
 		D0A1B2C3D4E5F60718293A03 /* DebugSocketServer+Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1B2C3D4E5F60718293A04 /* DebugSocketServer+Snapshot.swift */; };
 		D0A1B2C3D4E5F60718293A05 /* SocketMockClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0A1B2C3D4E5F60718293A06 /* SocketMockClient.swift */; };
@@ -42,7 +39,6 @@
 		9F5BA854FBF7AFBCE8215977 /* NSManualApplication.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF84CE1FD39376C1BC2A710C /* NSManualApplication.swift */; };
 		B1F3B8643749DE7DAA9B3E40 /* InputSource@2x.tiff in Resources */ = {isa = PBXBuildFile; fileRef = AED425059C465687B7765B08 /* InputSource@2x.tiff */; };
 		B2ABABD46456BA4A8BC0BDA8 /* SurroundingIMKContextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52BBEA5145348E29A811CDF /* SurroundingIMKContextTests.swift */; };
-		C3D4E5F60718293A4B5C6E01 /* AzooKeyAsyncSchedulerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D4E5F60718293A4B5C6E02 /* AzooKeyAsyncSchedulerTests.swift */; };
 		C3D4E5F60718293A4B5C6E03 /* AzooKeyRichEquivalenceHostedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D4E5F60718293A4B5C6E04 /* AzooKeyRichEquivalenceHostedTests.swift */; };
 		C3D4E5F60718293A4B5C6E05 /* AzooKeyRichCostHostedTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D4E5F60718293A4B5C6E06 /* AzooKeyRichCostHostedTests.swift */; };
 		CC81B691B4422E5779491EE0 /* UserDictViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAF819A0C923DABBF533AF54 /* UserDictViewController.swift */; };
@@ -70,9 +66,6 @@
 		19DE79F93A3BDB8CDBC90A08 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		312B6C32AF05015A07740280 /* .gitattributes */ = {isa = PBXFileReference; path = .gitattributes; sourceTree = "<group>"; };
 		3A755C9097E561BF05FF3D11 /* InputController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InputController.swift; sourceTree = "<group>"; };
-		A260612F60718293A4B5C6D02 /* AzooKeyAsyncScheduler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzooKeyAsyncScheduler.swift; sourceTree = "<group>"; };
-		A260612F60718293A4B5C6D04 /* InputController+AzooKeyAsync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InputController+AzooKeyAsync.swift"; sourceTree = "<group>"; };
-		B260617B60718293A4B5C6D02 /* KeydownLatencySignpost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeydownLatencySignpost.swift; sourceTree = "<group>"; };
 		A260612F60718293A4B5C6D06 /* DebugSocketServer+AzooKeyAsync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "DebugSocketServer+AzooKeyAsync.swift"; sourceTree = "<group>"; };
 		8D4E3F204152637485B6C7D8 /* InputController+POS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InputController+POS.swift"; sourceTree = "<group>"; };
 		E5F60718293A4B5C6D7E8F0A /* InputController+IMKAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InputController+IMKAdapter.swift"; sourceTree = "<group>"; };
@@ -93,7 +86,6 @@
 		832F32ABB6EE507DA374CA3E /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
 		8EB7EDA4E75C67B6FFD6F9B6 /* ggml-model-Q5_K_M.gguf */ = {isa = PBXFileReference; path = "ggml-model-Q5_K_M.gguf"; sourceTree = "<group>"; };
 		A52BBEA5145348E29A811CDF /* SurroundingIMKContextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SurroundingIMKContextTests.swift; sourceTree = "<group>"; };
-		C3D4E5F60718293A4B5C6E02 /* AzooKeyAsyncSchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzooKeyAsyncSchedulerTests.swift; sourceTree = "<group>"; };
 		C3D4E5F60718293A4B5C6E04 /* AzooKeyRichEquivalenceHostedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzooKeyRichEquivalenceHostedTests.swift; sourceTree = "<group>"; };
 		C3D4E5F60718293A4B5C6E06 /* AzooKeyRichCostHostedTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AzooKeyRichCostHostedTests.swift; sourceTree = "<group>"; };
 		AC5B60092B9315A5731AEF44 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
@@ -150,10 +142,7 @@
 				B2C3D4E5F60718293A4B5C02 /* CandidatePanelModel.swift */,
 				D4E5F60718293A4B5C6D7E02 /* AzooKeyFooterStatus.swift */,
 				022B67AD4C0C026C0F7A0564 /* Info.plist */,
-				A260612F60718293A4B5C6D02 /* AzooKeyAsyncScheduler.swift */,
 				3A755C9097E561BF05FF3D11 /* InputController.swift */,
-				B260617B60718293A4B5C6D02 /* KeydownLatencySignpost.swift */,
-				A260612F60718293A4B5C6D04 /* InputController+AzooKeyAsync.swift */,
 				C3D4E5F60718293A4B5C6D02 /* InputController+Debug.swift */,
 				E5F60718293A4B5C6D7E8F0A /* InputController+IMKAdapter.swift */,
 				8D4E3F204152637485B6C7D8 /* InputController+POS.swift */,
@@ -198,7 +187,6 @@
 			children = (
 				B260613A4B5C6D7E01000004 /* CandidateTablePatchTests.swift */,
 				D4E5F60718293A4B5C6D7E04 /* AzooKeyFooterStatusTests.swift */,
-				C3D4E5F60718293A4B5C6E02 /* AzooKeyAsyncSchedulerTests.swift */,
 				C3D4E5F60718293A4B5C6E04 /* AzooKeyRichEquivalenceHostedTests.swift */,
 				C3D4E5F60718293A4B5C6E06 /* AzooKeyRichCostHostedTests.swift */,
 				A52BBEA5145348E29A811CDF /* SurroundingIMKContextTests.swift */,
@@ -360,7 +348,6 @@
 			files = (
 				B260613A4B5C6D7E01000003 /* CandidateTablePatchTests.swift in Sources */,
 				D4E5F60718293A4B5C6D7E03 /* AzooKeyFooterStatusTests.swift in Sources */,
-				C3D4E5F60718293A4B5C6E01 /* AzooKeyAsyncSchedulerTests.swift in Sources */,
 				C3D4E5F60718293A4B5C6E03 /* AzooKeyRichEquivalenceHostedTests.swift in Sources */,
 				C3D4E5F60718293A4B5C6E05 /* AzooKeyRichCostHostedTests.swift in Sources */,
 				B2ABABD46456BA4A8BC0BDA8 /* SurroundingIMKContextTests.swift in Sources */,
@@ -385,10 +372,7 @@
 				1FEE62AC67AF46B79608E006 /* HiraganaPreferredViewController.swift in Sources */,
 				26C771D4B3E9D9C5DFF4D044 /* HistoryViewController.swift in Sources */,
 				9D8C79D665B585F63D5695FF /* IMESandboxWindow.swift in Sources */,
-				A260612F60718293A4B5C6D01 /* AzooKeyAsyncScheduler.swift in Sources */,
 				E6EBE8BA5804493A67AFE238 /* InputController.swift in Sources */,
-				B260617B60718293A4B5C6D01 /* KeydownLatencySignpost.swift in Sources */,
-				A260612F60718293A4B5C6D03 /* InputController+AzooKeyAsync.swift in Sources */,
 				C3D4E5F60718293A4B5C6D01 /* InputController+Debug.swift in Sources */,
 				A260612F60718293A4B5C6D05 /* DebugSocketServer+AzooKeyAsync.swift in Sources */,
 				E5F60718293A4B5C6D7E8F09 /* InputController+IMKAdapter.swift in Sources */,

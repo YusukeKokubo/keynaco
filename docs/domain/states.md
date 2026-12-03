@@ -51,20 +51,22 @@ stateDiagram-v2
 
 ## キー処理パイプライン（候補・marked text）
 
-`KeyEventPipeline` が `InputController` / sandbox / benchmark で共通の keyDown 手順を担う。`preSnapshot` で pre 状態を固定してから `handle()` を呼び、確定後に `drainPendingLogs` でセッション・ divergence ログを回収する。
+`InputEngine.keyDown` が `InputController` / sandbox / benchmark 共通の唯一の keyDown 経路。左文脈の解決 → `handle()` → 非同期 fetch の世代判定 → 候補 apply と marked text 同期 → IMK キャッシュ更新 → 候補ウィンドウ描画 → debounce 付き fetch 予約までを 1 か所で行い、AzooKey の非同期結果も同じ engine が `candidateSession` に適用する。ホストが差し込むのは `InputEngine.Environment` の 3 点（左文脈の取り方・IMK surrounding・候補ウィンドウ描画）だけ。
 
-`InputHandler` はキー → `CandidateAction` のみ返す。IMK への marked text 反映と候補ウィンドウ更新は `InputController` に集約する。
+`InputHandler` はキー → `CandidateAction` を返し、セッション・divergence ログは `KeyDownResult` で呼び出し側に渡る。
 
 ```mermaid
 flowchart LR
-    KD[keyDown] --> PS[KeyEventPipeline.preSnapshot]
-    PS --> H[InputHandler.handle]
-    H --> CA[CandidateAction]
-    CA --> ACA[applyCandidateAction]
+    KD[keyDown] --> LC[Environment.resolveLeftContext]
+    LC --> H[InputHandler.handle]
+    H --> ST[scheduler.settleKeyDown]
+    ST --> ACA[applyCandidateAction]
     ACA --> MT[syncMarkedText]
-    ACA --> CW[CandidateWindow]
     MT --> IMK[IMK client]
-    ACA --> DL[KeyEventPipeline.drainPendingLogs]
+    ACA --> CW[Environment.renderCandidates]
+    CW --> SC[scheduler.schedule]
+    SC -. 非同期到着 .-> AR[AsyncCandidateArrival]
+    AR --> CW
 ```
 
 ## キー分岐モード（`KeyDispatchMode`）

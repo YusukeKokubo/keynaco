@@ -9,7 +9,7 @@ extension InputController {
         Self.schedulePOSClassification(
             output: output,
             reading: reading,
-            converter: handler.azooKeyConverter
+            converter: engine.handler.azooKeyConverter
         )
     }
 

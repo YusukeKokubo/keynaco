@@ -1,6 +1,5 @@
 import XCTest
-@testable import keynaco
-import KeynacoCore
+@testable import KeynacoCore
 
 @MainActor
 final class AzooKeyAsyncSchedulerTests: XCTestCase {
@@ -8,7 +7,7 @@ final class AzooKeyAsyncSchedulerTests: XCTestCase {
     func testScheduleUsesRichCandidates() async {
         let scheduler = AzooKeyAsyncScheduler()
         let stub = RichFlagStub()
-        let gen = scheduler.onKeyDown(converter: stub)
+        let gen = scheduler.advanceForTest(converter: stub)
 
         scheduler.schedule(
             generation: gen,
@@ -33,27 +32,27 @@ final class AzooKeyAsyncSchedulerTests: XCTestCase {
         XCTAssertEqual(stub.requestCount, 1)
     }
 
-    func testOnKeyDownRecordsInterKeyInterval() {
+    func testRecordKeyDownRecordsInterKeyInterval() {
         let scheduler = AzooKeyAsyncScheduler()
         let stub = RichFlagStub()
-        _ = scheduler.onKeyDown(converter: stub)
+        _ = scheduler.advanceForTest(converter: stub)
         XCTAssertNil(scheduler.lastInterKeyIntervalMs)
-        _ = scheduler.onKeyDown(converter: stub)
+        _ = scheduler.advanceForTest(converter: stub)
         XCTAssertNotNil(scheduler.lastInterKeyIntervalMs)
     }
 
     func testStaleGenerationSkipsDetachedWork() async {
         let scheduler = AzooKeyAsyncScheduler()
         let stub = RichFlagStub()
-        let gen = scheduler.onKeyDown(converter: stub)
+        let gen = scheduler.advanceForTest(converter: stub)
         scheduler.schedule(
             generation: gen,
             reading: "かんじ",
             leftSideContext: nil,
             converter: stub
         ) { _ in }
-        _ = scheduler.onKeyDown(converter: stub)
-        try? await Task.sleep(nanoseconds: AzooKeyAsyncScheduler.debounceNanoseconds + 50_000_000)
+        _ = scheduler.advanceForTest(converter: stub)
+        try? await Task.sleep(nanoseconds: AzooKeyDebouncePolicy.defaultNanoseconds + 50_000_000)
         XCTAssertNil(stub.lastRichCandidates, "stale generation should skip requestCandidates")
     }
 
@@ -61,7 +60,7 @@ final class AzooKeyAsyncSchedulerTests: XCTestCase {
     func testConsonantKeyKeepsScheduledFetch() async {
         let scheduler = AzooKeyAsyncScheduler()
         let stub = RichFlagStub()
-        let gen = scheduler.onKeyDown(converter: stub)
+        let gen = scheduler.advanceForTest(converter: stub)
         var completed = false
         scheduler.schedule(
             generation: gen,
@@ -92,7 +91,7 @@ final class AzooKeyAsyncSchedulerTests: XCTestCase {
     func testReadingChangeDropsScheduledFetch() async {
         let scheduler = AzooKeyAsyncScheduler()
         let stub = RichFlagStub()
-        let gen = scheduler.onKeyDown(converter: stub)
+        let gen = scheduler.advanceForTest(converter: stub)
         var completed = false
         scheduler.schedule(
             generation: gen,
@@ -124,12 +123,12 @@ final class AzooKeyAsyncSchedulerTests: XCTestCase {
     func testCancelledTaskDoesNotClearNewerSchedule() async {
         let scheduler = AzooKeyAsyncScheduler()
         let stub = RichFlagStub()
-        let gen1 = scheduler.onKeyDown(converter: stub)
+        let gen1 = scheduler.advanceForTest(converter: stub)
         scheduler.schedule(
             generation: gen1, reading: "か", leftSideContext: nil, converter: stub,
             debounceNanoseconds: 10_000_000
         ) { _ in }
-        let gen2 = scheduler.onKeyDown(converter: stub)
+        let gen2 = scheduler.advanceForTest(converter: stub)
         scheduler.schedule(
             generation: gen2, reading: "かき", leftSideContext: nil, converter: stub,
             debounceNanoseconds: 200_000_000
@@ -143,7 +142,7 @@ final class AzooKeyAsyncSchedulerTests: XCTestCase {
     func testOnCompleteRunsAfterPendingTaskCleared() async {
         let scheduler = AzooKeyAsyncScheduler()
         let stub = RichFlagStub()
-        let gen = scheduler.onKeyDown(converter: stub)
+        let gen = scheduler.advanceForTest(converter: stub)
         var pendingDuringCallback: Bool?
         scheduler.schedule(
             generation: gen,
@@ -204,4 +203,20 @@ private final class RichFlagStub: AzooKeyConverting, @unchecked Sendable {
     func lcidForCommitted(reading: String, output: String) -> Int? { nil }
 
     func canonicalReading(for reading: String, text: String) -> String? { nil }
+}
+
+private extension AzooKeyAsyncScheduler {
+    /// 読みが変わるキーを 1 打鍵ぶん流し、世代を進める（`InputEngine.keyDown` と同じ recordKeyDown → settleKeyDown）。
+    @discardableResult
+    func advanceForTest(converter: any AzooKeyConverting) -> Int {
+        recordKeyDown()
+        return settleKeyDown(
+            composedHiraganaBefore: "",
+            composedHiraganaAfter: "か",
+            leftContextAfter: nil,
+            requestedReading: nil,
+            consumed: true,
+            converter: converter
+        ).generation
+    }
 }

@@ -22,7 +22,7 @@ extension InputController {
             adapter: adapter,
             imkSenderForSurrounding: imkSenderForSurrounding
         )
-        let snap = handler.snapshot(markedText: adapter.lastMarkedText)
+        let snap = engine.handler.snapshot(markedText: adapter.lastMarkedText)
         DispatchQueue.main.async {
             NotificationCenter.default.post(
                 name: .imeStateDidUpdate,

@@ -1,23 +1,23 @@
 import Foundation
-import KeynacoCore
 import os
 
 /// keydown から候補ウィンドウ反映までの end-to-end 計測（Instruments Points of Interest）。
+/// `InputEngine` ごとに 1 つ持つ（本番とサンドボックスが同じプロセスで開いた区間を潰し合わんように）。
 @MainActor
-enum KeydownLatencySignpost {
-    private static let log = OSLog(subsystem: "jp.leaner.keynaco", category: "Latency")
+final class KeydownLatencySignpost {
+    private let log = OSLog(subsystem: "jp.leaner.keynaco", category: "Latency")
 
-    private static let peekUpdateName: StaticString = "peekUpdate"
-    private static let fetchCompleteName: StaticString = "fetchComplete"
+    private let peekUpdateName: StaticString = "peekUpdate"
+    private let fetchCompleteName: StaticString = "fetchComplete"
 
-    private static var openPeek: (generation: Int, id: OSSignpostID)?
-    private static var openFetch: (generation: Int, id: OSSignpostID)?
-    private static var peekStartTimes: [Int: ContinuousClock.Instant] = [:]
-    private static var fetchStartTimes: [Int: ContinuousClock.Instant] = [:]
+    private var openPeek: (generation: Int, id: OSSignpostID)?
+    private var openFetch: (generation: Int, id: OSSignpostID)?
+    private var peekStartTimes: [Int: ContinuousClock.Instant] = [:]
+    private var fetchStartTimes: [Int: ContinuousClock.Instant] = [:]
 
     /// `keyDownID` は keyDown 連番（`AzooKeyAsyncScheduler.keyDownSequence`）。
     /// 開いとる fetchComplete は閉じない — 子音キーで fetch が生き残るため（PLAN260929a）。
-    static func onKeyDown(keyDownID generation: Int) {
+    func onKeyDown(keyDownID generation: Int) {
         closeOrphanedPeek()
         let id = OSSignpostID(log: log)
         openPeek = (generation, id)
@@ -30,7 +30,7 @@ enum KeydownLatencySignpost {
         )
     }
 
-    static func endPeekUpdate(generation: Int, stats: TypingLatencyStats) {
+    func endPeekUpdate(generation: Int, stats: TypingLatencyStats) {
         guard let open = openPeek, open.generation == generation else { return }
         openPeek = nil
         os_signpost(
@@ -40,11 +40,11 @@ enum KeydownLatencySignpost {
             signpostID: open.id
         )
         if let start = peekStartTimes.removeValue(forKey: generation) {
-            stats.recordPeekUpdate(ms: elapsedMs(since: start))
+            stats.recordPeekUpdate(ms: Self.elapsedMs(since: start))
         }
     }
 
-    static func beginFetchComplete(generation: Int) {
+    func beginFetchComplete(generation: Int) {
         discardOpenFetch()
         let id = OSSignpostID(log: log)
         openFetch = (generation, id)
@@ -57,7 +57,7 @@ enum KeydownLatencySignpost {
         )
     }
 
-    static func endFetchComplete(generation: Int, stats: TypingLatencyStats) {
+    func endFetchComplete(generation: Int, stats: TypingLatencyStats) {
         guard let open = openFetch, open.generation == generation else { return }
         openFetch = nil
         os_signpost(
@@ -67,7 +67,7 @@ enum KeydownLatencySignpost {
             signpostID: open.id
         )
         if let start = fetchStartTimes.removeValue(forKey: generation) {
-            stats.recordFetchComplete(ms: elapsedMs(since: start))
+            stats.recordFetchComplete(ms: Self.elapsedMs(since: start))
         }
     }
 
@@ -78,7 +78,7 @@ enum KeydownLatencySignpost {
         return (seconds + attoseconds) * 1_000
     }
 
-    private static func closeOrphanedPeek() {
+    private func closeOrphanedPeek() {
         if let open = openPeek {
             openPeek = nil
             peekStartTimes.removeValue(forKey: open.generation)
@@ -92,7 +92,7 @@ enum KeydownLatencySignpost {
     }
 
     /// 世代が進んで結果が捨てられる fetch の計測を記録せずに閉じる。
-    static func discardOpenFetch() {
+    func discardOpenFetch() {
         if let open = openFetch {
             openFetch = nil
             fetchStartTimes.removeValue(forKey: open.generation)
