@@ -28,10 +28,6 @@ final class CandidateScoreBuilderTests: XCTestCase {
             byOutput[o] = HistoryEntry(output: o, score: .prefix(s))
             order.append(o)
         }
-        for o in prefix {
-            guard let s = prefixScores[o], let prev = byOutput[o], prev.prefixScore == nil else { continue }
-            byOutput[o] = prev.addingPrefix(s)
-        }
         let entries = order.compactMap { byOutput[$0] }
         return CandidateScoreBuilder.build(CandidateScoreBuilder.BuildInput(
             reading: reading,
@@ -70,20 +66,6 @@ final class CandidateScoreBuilderTests: XCTestCase {
         XCTAssertEqual(scored.map(\.text), ["UD語", "低", "辞書A"])
         XCTAssertEqual(scored[0].score, CandidateScoreBuilder.userDictExactScore)
         XCTAssertEqual(scored[1].score, CandidateScoreBuilder.azooKeyScore(rank: 0) + 0.001, accuracy: 0.0001)
-    }
-
-    func testDedupKeepsHigherScoreSource() {
-        let scored = build(
-            exact: ["漢字"],
-            exactScores: ["漢字": 12],
-            prefix: ["漢字"],
-            prefixScores: ["漢字": 40],
-            azooKey: ["漢字", "感じ"]
-        )
-        XCTAssertEqual(scored.filter { $0.text == "漢字" }.count, 1)
-        XCTAssertEqual(scored.first?.text, "漢字")
-        XCTAssertEqual(scored.first?.source, .historyPrefix)
-        XCTAssertEqual(scored.first?.score, 40)
     }
 
     func testHistorySuppressesAzooKeyDuplicate() {
@@ -134,10 +116,6 @@ final class CandidateScoreBuilderTests: XCTestCase {
         )
     }
 
-    /// **不変条件回帰テスト**: 同 output に exact / prefix 両方の score が乗っている `.both` で、
-    /// upsert の dedup は「高スコア優先 → 同点なら sourceSortKey 小（= exact 側）」で解決する。
-    /// production の `collectLocalCandidateSources` は exact 優先で抜くため `.both` は稀だが、
-    /// builder 単体としての契約は維持する。
     func testDigitReadingElevatesNumberAboveAzooKeyRank0() {
         let scored = CandidateScoreBuilder.build(CandidateScoreBuilder.BuildInput(
             reading: "7がつ",
@@ -171,21 +149,6 @@ final class CandidateScoreBuilderTests: XCTestCase {
             trigger: .whileTyping
         ))
         XCTAssertEqual(scored.first?.text, dates.last)
-    }
-
-    func testHistoryEntryWithBothScoresPrefersExactOnTie() {
-        let entry = HistoryEntry(output: "漢字", score: .both(exact: 50, prefix: 50))
-        let scored = CandidateScoreBuilder.build(CandidateScoreBuilder.BuildInput(
-            reading: "かんじ",
-            hiraganaBonus: nil,
-            historyEntries: [entry],
-            userDictExact: [], userDictPrefix: [],
-            azooKeyCandidates: [], azooKeyApiOrder: [],
-            numberCandidates: [], dateTimeCandidates: [],
-            trigger: .whileTyping
-        ))
-        XCTAssertEqual(scored.filter { $0.text == "漢字" }.count, 1, "重複行は dedup されるはず")
-        XCTAssertEqual(scored.first?.source, .historyExact, "同点なら sourceSortKey 小 = exact 側が勝つ")
     }
 
     func testHiraganaBuiltinBonusBeatsWrongHistory() {

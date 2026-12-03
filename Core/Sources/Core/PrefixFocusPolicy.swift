@@ -77,18 +77,11 @@ enum PrefixFocusPolicy {
 
 extension HistoryEntry {
 
-    /// `.whileTyping` 用: prefix score が閾値未満なら exact のみ残すか行ごと落とす。
+    /// `.whileTyping` 用: prefix の行は `acceptsPrefix` が通したものだけ残す。exact はそのまま。
     func applyingPrefixFocusGate(acceptsPrefix: (String) -> Bool) -> HistoryEntry? {
         switch score {
-        case .exact:
-            return self
-        case .prefix:
-            return acceptsPrefix(output) ? self : nil
-        case .both(let exact, let prefix):
-            if acceptsPrefix(output) {
-                return HistoryEntry(output: output, score: .both(exact: exact, prefix: prefix))
-            }
-            return HistoryEntry(output: output, score: .exact(exact))
+        case .exact: return self
+        case .prefix: return acceptsPrefix(output) ? self : nil
         }
     }
 }

@@ -166,30 +166,17 @@ extension InputHandler {
         let userDictExact = query.userDictExact
         let userDictPrefix = query.userDictPrefix
         let userDictRaw = Self.merged(userDictExact, userDictPrefix)
-        let historyScored = query.historyMerged
-        let exactMatchScored = query.historyExact
-        let exactMatchHistoryOutputs = Set(exactMatchScored.map { $0.output })
-
-        // 1 output に exact / prefix 両方の score を集約（PLAN260624d）。
-        var entriesByOutput: [String: HistoryEntry] = [:]
-        var insertionOrder: [String] = []
-        for row in exactMatchScored where row.score >= CandidateScoreBuilder.historyScoreCutoff {
-            if entriesByOutput[row.output] == nil {
-                insertionOrder.append(row.output)
-            }
-            entriesByOutput[row.output] = entriesByOutput[row.output]?.addingExact(row.score)
-                ?? HistoryEntry(output: row.output, score: .exact(row.score))
+        // 同じ output は cutoff を超えた exact を優先し、無ければ prefix（SUM）を 1 件だけ載せる。
+        // 除外集合は cutoff を通った exact だけから作る（古い exact 行が prefix 側まで消さないように）。
+        let cutoff = CandidateScoreBuilder.historyScoreCutoff
+        var historyEntries: [HistoryEntry] = []
+        var seen: Set<String> = []
+        for row in query.historyExact where row.score >= cutoff && seen.insert(row.output).inserted {
+            historyEntries.append(HistoryEntry(output: row.output, score: .exact(row.score)))
         }
-        for row in historyScored {
-            guard row.score >= CandidateScoreBuilder.historyScoreCutoff,
-                  !exactMatchHistoryOutputs.contains(row.output) else { continue }
-            if entriesByOutput[row.output] == nil {
-                insertionOrder.append(row.output)
-            }
-            entriesByOutput[row.output] = entriesByOutput[row.output]?.addingPrefix(row.score)
-                ?? HistoryEntry(output: row.output, score: .prefix(row.score))
+        for row in query.historyMerged where row.score >= cutoff && seen.insert(row.output).inserted {
+            historyEntries.append(HistoryEntry(output: row.output, score: .prefix(row.score)))
         }
-        let historyEntries = insertionOrder.compactMap { entriesByOutput[$0] }
         return CandidateListSources(
             h: reading,
             azooKeyCandidates: [],

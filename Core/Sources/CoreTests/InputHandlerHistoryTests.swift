@@ -1,4 +1,5 @@
 import XCTest
+import SQLite3
 @testable import KeynacoCore
 @testable import KeynacoTestSupport
 
@@ -17,6 +18,24 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
         press(keyCode: 36)  // Enter → 確定
         let hist = handler.db.exactOutputs(reading: "あい")
         XCTAssertTrue(hist.contains("あい"), "HiraganaPreferred 外のひらがな確定は履歴に記録する")
+    }
+
+    /// 同じ output が「古い短い読み」と「新しい長い読み」の 2 行に分かれていても、
+    /// 古い exact 行が cutoff 未満なだけで prefix 側の候補まで消さない。
+    func testStaleExactRowDoesNotHideFreshPrefixRowOfSameOutput() {
+        let db = handler.db
+        let now = db.nowEpoch()
+        db.dispatchWrite {
+            db.executeOnQueue("INSERT INTO history (input, output, count, used_at) VALUES ('とう', '東京', 1, ?)") {
+                sqlite3_bind_int64($0, 1, now - 90 * 86400)
+            }
+            db.executeOnQueue("INSERT INTO history (input, output, count, used_at) VALUES ('とうきょう', '東京', 3, ?)") {
+                sqlite3_bind_int64($0, 1, now)
+            }
+        }
+        _ = typeAndPress("tou")
+        let row = handler.candidateSession.rows.first { $0.text == "東京" }
+        XCTAssertEqual(row?.source, .historyPrefix)
     }
 
     // MARK: - ひらがなパススルーの history 記録除外

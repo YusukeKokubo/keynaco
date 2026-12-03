@@ -32,10 +32,8 @@ final class PrefixFocusPolicyTests: XCTestCase {
         let kept = entry.applyingPrefixFocusGate { _ in false }
         XCTAssertNil(kept)
 
-        let both = HistoryEntry(output: "食べる", score: .both(exact: 20, prefix: 10))
-        let exactOnly = both.applyingPrefixFocusGate { _ in false }
-        XCTAssertEqual(exactOnly?.exactScore, 20)
-        XCTAssertNil(exactOnly?.prefixScore)
+        let exact = HistoryEntry(output: "食べる", score: .exact(20))
+        XCTAssertEqual(exact.applyingPrefixFocusGate { _ in false }, exact)
     }
 
     func testHistoryEntry_keepsEligiblePrefix() {
