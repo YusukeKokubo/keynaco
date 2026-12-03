@@ -225,9 +225,12 @@ class InputController: IMKInputController, @unchecked Sendable {
     override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
         guard let event = event else { return false }
 
-        // Caps Lock でモード切替（LED ON = 英字モード、LED OFF = 日本語モード）
+        // Caps Lock でモード切替（LED ON = 英字モード、LED OFF = 日本語モード）。
+        // 英字モードに入る前に組成を確定する（英数キーと同じ。残すと英字が marked text の上に入る）。
         if event.type == .flagsChanged && event.keyCode == KeyCode.capsLock {
-            engine.handler.isAsciiMode = event.modifierFlags.contains(.capsLock)
+            let toAscii = event.modifierFlags.contains(.capsLock)
+            if toAscii { commitComposition(sender) }
+            engine.handler.isAsciiMode = toAscii
             return false
         }
 
