@@ -20,7 +20,7 @@ keynaco は macOS の IME（Input Method Editor）。通常のアプリと異な
 ./scripts/deploy.sh debug
 ```
 
-`installed Debug (<commit>), pid <pid>` が出ればインストールまで完了している。
+`installed Debug (<commit>)` が出ればインストールまで完了している。
 
 **初回のみ ACL 設定が必要**（一度だけ）:
 ```bash

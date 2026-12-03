@@ -35,6 +35,6 @@ if [[ "$built_at" < "$started_at" ]]; then
   exit 1
 fi
 installed=$(/usr/libexec/PlistBuddy -c 'Print :KeynacoBuildCommit' "$plist")
-pgrep -x keynaco >/dev/null || open "$DEST_DIR/keynaco.app"
-sleep 2
-echo "installed $CONFIG ($installed), pid $(pgrep -x keynaco || echo '-')"
+# 起動は macOS に任せる（次の入力で IMK が起こす）。ここで `open` すると IMK 経由でない起動になり、
+# 各アプリが IME に接続できずアプリ再起動が要るようになった（2026-12-03）。
+echo "installed $CONFIG ($installed)。次の入力で macOS が起動する"

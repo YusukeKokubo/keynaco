@@ -14,7 +14,7 @@ Debug ビルドはデバッグソケット・IME Sandbox・毎キーのスナッ
 ./scripts/deploy.sh debug    # debug
 ```
 
-最後に `installed Release (<commit>), pid <pid>` が出れば完了。ビルドエラーがあれば修正して再実行する。
+最後に `installed Release (<commit>)` が出れば完了。ビルドエラーがあれば修正して再実行する。
 
 インストール（再署名・コピー・プロセス再起動）は scheme の post-action が行い、`KEYNACO_INSTALL=YES` を渡したビルドでだけ動く。素の `xcodebuild build` / `xcodebuild test` は普段使いの IME に触らない。
 
@@ -24,4 +24,4 @@ Debug ビルドはデバッグソケット・IME Sandbox・毎キーのスナッ
 - ACL が無いと `scripts/deploy.sh` は止まる。表示される `sudo chmod +a ...` をユーザーに別ターミナルで一度だけ実行してもらう（`-R` は付けない。既存 Apple 製 IME の内部バイナリへの変更が Operation not permitted で失敗する）
 - `project.yml` は存在しない（`xcodegen` は不要）。`keynaco.xcodeproj` を直接使用する
 - 初回インストール後はログアウト→ログインが必要（TIS キャッシュ更新のため）
-- インストールが壊れて keynaco が起動直後に落ちる状態が一瞬でもあると、その間に接続しようとした Slack など一部のアプリは IME への接続を失ったまま入力を受け付けなくなる。直したインストールを入れても戻らず、そのアプリの再起動が要る（2026-12-03、上の `cp` 事故で llama.framework が欠けたときに Slack で発生。通常のインストールでは起きていない）
+- **`open keynaco.app` で起動しない**。IMK 経由でない起動になり、各アプリが IME に接続できず、アプリごとの再起動が要るようになる（2026-12-03 に全アプリで発生）。インストール後の起動は次の入力で macOS に任せる
