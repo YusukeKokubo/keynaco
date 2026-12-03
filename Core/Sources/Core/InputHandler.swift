@@ -30,6 +30,10 @@ public struct InputHandler {
     /// pushCommitted でスキップすることで直前単語が prev のまま維持される。
     static let readingPunctuations: Set<String> = ["、", "・", "…"]
 
+    static func isPunctuation(_ text: String) -> Bool {
+        readingPunctuations.contains(text) || sentenceTerminators.contains(text)
+    }
+
     public var state = CompositionState()
     public var candidateSession = CandidateSession()
     /// `activateServer` 直後に IMK が英数/かなキーを echo するのを 1 回だけ無視する（bc3c628）。
@@ -123,10 +127,9 @@ public struct InputHandler {
         let prevReadingForReTyped = lastCommittedReading
         let committedText: String
         if candidate.isVisible, let selected = candidate.selectedText {
-            let isDateTime = Self.generateDateTimeCandidates(for: normalizedInput).contains(selected)
-            let isNumber = Self.generateNumberCandidates(for: normalizedInput).contains(selected)
-            let isPunct = Self.readingPunctuations.contains(selected) || Self.sentenceTerminators.contains(selected)
-            if !isDateTime && !isNumber && !isPunct {
+            // 数字・日時は読みから毎回作る候補なので学習しない（行の source で判定。作り直すと「いま」の時刻がずれる）。
+            let isGenerated = candidate.selectedSource == .number || candidate.selectedSource == .dateTime
+            if !isGenerated && !Self.isPunctuation(selected) {
                 let reading = resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: selected)
                 db.recordPrefixes(
                     reading: reading,
@@ -136,11 +139,10 @@ public struct InputHandler {
             }
             let conv = azooKeyConverter; let r = inputKey; let t = selected
             Task.detached(priority: .utility) { conv.commit(reading: r, text: t) }
-            commitText(text: selected, skipHistory: isDateTime || isNumber, client: client)
+            commitText(text: selected, skipHistory: isGenerated, client: client)
             committedText = selected
         } else {
-            let isPunct = Self.readingPunctuations.contains(inputKey) || Self.sentenceTerminators.contains(inputKey)
-            if !isPunct { db.recordPrefixes(reading: normalizedInput, output: inputKey) }
+            if !Self.isPunctuation(inputKey) { db.recordPrefixes(reading: normalizedInput, output: inputKey) }
             commitText(text: inputKey, client: client)
             committedText = inputKey
         }
@@ -181,9 +183,7 @@ public struct InputHandler {
     ) {
         let apiOrder = candidateSession.azooKeyApiOrder
         guard let z1 = apiOrder.first, z1 != committedText else { return }
-        let isPunct = Self.readingPunctuations.contains(committedText)
-            || Self.sentenceTerminators.contains(committedText)
-        guard !isPunct else { return }
+        guard !Self.isPunctuation(committedText) else { return }
         let candidatesTop = Array(candidateSession.candidates.prefix(8))
         let row = candidateSession.selectedRow
         let confirmedSource: String
@@ -228,9 +228,7 @@ public struct InputHandler {
         skipHistory: Bool = false,
         client: TextInputClient
     ) {
-        let isPunctuation = InputHandler.readingPunctuations.contains(text)
-            || InputHandler.sentenceTerminators.contains(text)
-        if state.isComposing && !skipHistory && !isPunctuation,
+        if state.isComposing && !skipHistory && !Self.isPunctuation(text),
            committedHistory.last != nil {
             lastCommittedReading = state.finalizedText
         }
