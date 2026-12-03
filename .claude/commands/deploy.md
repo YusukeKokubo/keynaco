@@ -24,3 +24,4 @@ Debug ビルドはデバッグソケット・IME Sandbox・毎キーのスナッ
 - ACL が無いと `scripts/deploy.sh` は止まる。表示される `sudo chmod +a ...` をユーザーに別ターミナルで一度だけ実行してもらう（`-R` は付けない。既存 Apple 製 IME の内部バイナリへの変更が Operation not permitted で失敗する）
 - `project.yml` は存在しない（`xcodegen` は不要）。`keynaco.xcodeproj` を直接使用する
 - 初回インストール後はログアウト→ログインが必要（TIS キャッシュ更新のため）
+- インストールで IME プロセスが入れ替わると、Slack など一部のアプリは古い IME への接続を握ったまま入力を受け付けなくなることがある。そのアプリを再起動すれば戻る（keynaco の不具合ではない。2026-12-03 に Slack で発生）
