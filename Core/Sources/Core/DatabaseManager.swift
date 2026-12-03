@@ -37,15 +37,12 @@ public final class DatabaseManager: @unchecked Sendable {
     func nowEpoch() -> Int64 { clock() }
 
     private static let hiraganaPreferredSeededKey = "hiragana_preferred_seeded_v1"
-    static let schemaVersionLatest = 6
+    static let schemaVersionLatest = 7
 
+    /// `PRAGMA user_version` より新しいものだけ順に当てる。
+    /// v6 以前の移行（品詞列の追加・旧テーブル削除）は全 DB に適用済みのため削除した。
     private enum SchemaMigration: Int, CaseIterable {
-        case dropDeprecatedNgramTables = 1
-        case ensureHistoryPOSColumn = 2
-        case dropDeprecatedHistoryColumns = 3
-        case ensureDailyLogAppColumn = 4
-        case ensureHistoryLcidColumn = 5
-        case dropDiaryTable = 6
+        case dropUnusedTablesAndIndexes = 7
     }
 
     private init() {
@@ -123,24 +120,15 @@ public final class DatabaseManager: @unchecked Sendable {
             lcid INTEGER DEFAULT NULL,
             UNIQUE(input, output)
         );
-        CREATE INDEX IF NOT EXISTS idx_input ON history(input);
         CREATE TABLE IF NOT EXISTS user_dict (
             id      INTEGER PRIMARY KEY AUTOINCREMENT,
             input   TEXT    NOT NULL,
             output  TEXT    NOT NULL,
             UNIQUE(input, output)
         );
-        CREATE INDEX IF NOT EXISTS idx_user_dict ON user_dict(input);
         CREATE TABLE IF NOT EXISTS hiragana_preferred (
             word TEXT NOT NULL PRIMARY KEY
         );
-        CREATE TABLE IF NOT EXISTS daily_log (
-            id           INTEGER PRIMARY KEY AUTOINCREMENT,
-            date         TEXT    NOT NULL,
-            committed_text TEXT  NOT NULL,
-            created_at   INTEGER NOT NULL
-        );
-        CREATE INDEX IF NOT EXISTS idx_daily_log_date ON daily_log(date);
         """
         sqlite3_exec(db, sql, nil, nil, nil)
     }
@@ -175,79 +163,18 @@ public final class DatabaseManager: @unchecked Sendable {
 
     private func applyMigration(_ migration: SchemaMigration) {
         switch migration {
-        case .dropDeprecatedNgramTables: dropDeprecatedNgramTables()
-        case .ensureHistoryPOSColumn: ensureHistoryPOSColumn()
-        case .dropDeprecatedHistoryColumns: dropDeprecatedHistoryColumns()
-        case .ensureDailyLogAppColumn: ensureDailyLogAppColumn()
-        case .ensureHistoryLcidColumn: ensureHistoryLcidColumn()
-        case .dropDiaryTable: dropDiaryTable()
+        case .dropUnusedTablesAndIndexes: dropUnusedTablesAndIndexes()
         }
     }
 
-    private func dropDiaryTable() {
-        sqlite3_exec(db, "DROP TABLE IF EXISTS diary", nil, nil, nil)
-    }
-
-    /// 廃止した bigram / trigram / skip_bigram テーブルを既存 DB から削除する。
-    private func dropDeprecatedNgramTables() {
-        for table in ["skip_bigram", "trigram", "bigram", "boundary_pref", "noun_bigram", "content_bigram"] {
+    /// 使われなくなったテーブルと、UNIQUE(input, output) の自動インデックスと重なるインデックスを消す。
+    private func dropUnusedTablesAndIndexes() {
+        for table in ["daily_log", "hiragana_preferred_additions", "hiragana_preferred_exclusions"] {
             sqlite3_exec(db, "DROP TABLE IF EXISTS \(table)", nil, nil, nil)
         }
-    }
-
-    /// 既存 DB（pos 列がない）向けマイグレーション。is_noun からの変換も行う。
-    func ensureHistoryPOSColumn() {
-        sqlite3_exec(db, "ALTER TABLE history ADD COLUMN pos TEXT DEFAULT NULL", nil, nil, nil)
-        sqlite3_exec(db, "UPDATE history SET pos = 'noun' WHERE is_noun = 1 AND pos IS NULL", nil, nil, nil)
-        sqlite3_exec(db, "UPDATE history SET pos = 'other' WHERE is_noun = 0 AND pos IS NULL", nil, nil, nil)
-        // 旧 LLM 列が残っている DB 向け: pos_tag から pos を補完してから DROP する
-        sqlite3_exec(db, "ALTER TABLE history ADD COLUMN pos_raw TEXT DEFAULT NULL", nil, nil, nil)
-        sqlite3_exec(db, "ALTER TABLE history ADD COLUMN pos_tag TEXT DEFAULT NULL", nil, nil, nil)
-        sqlite3_exec(db, "UPDATE history SET pos_tag = pos_raw WHERE pos_tag IS NULL AND pos_raw IS NOT NULL", nil, nil, nil)
-        sqlite3_exec(db, """
-            UPDATE history SET pos =
-                CASE
-                    WHEN pos_tag LIKE 'proper_noun/place%' THEN 'proper_noun/place'
-                    WHEN pos_tag LIKE 'proper_noun/person%' THEN 'proper_noun/person'
-                    WHEN pos_tag LIKE 'proper_noun/org%'    THEN 'proper_noun/org'
-                    ELSE pos
-                END
-            WHERE pos = 'proper_noun' AND pos_tag IS NOT NULL
-            """, nil, nil, nil)
-    }
-
-    /// 廃止した LLM 品詞列（pos_tag / pos_retry / lemma / pos_raw）を既存 DB から削除する。
-    private func dropDeprecatedHistoryColumns() {
-        let deprecated = ["pos_raw", "pos_tag", "pos_retry", "lemma"]
-        var changed = false
-        for col in deprecated where historyHasColumn(col) {
-            sqlite3_exec(db, "ALTER TABLE history DROP COLUMN \(col)", nil, nil, nil)
-            changed = true
+        for index in ["idx_input", "idx_user_dict"] {
+            sqlite3_exec(db, "DROP INDEX IF EXISTS \(index)", nil, nil, nil)
         }
-        if changed {
-            for (_, stmt) in stmtCache { sqlite3_finalize(stmt) }
-            stmtCache = [:]
-        }
-    }
-
-    func ensureDailyLogAppColumn() {
-        sqlite3_exec(db, "ALTER TABLE daily_log ADD COLUMN app_bundle_id TEXT DEFAULT NULL", nil, nil, nil)
-    }
-
-    func ensureHistoryLcidColumn() {
-        sqlite3_exec(db, "ALTER TABLE history ADD COLUMN lcid INTEGER DEFAULT NULL", nil, nil, nil)
-    }
-
-    private func historyHasColumn(_ name: String) -> Bool {
-        var stmt: OpaquePointer?
-        defer { sqlite3_finalize(stmt) }
-        guard sqlite3_prepare_v2(db, "PRAGMA table_info(history)", -1, &stmt, nil) == SQLITE_OK else {
-            return false
-        }
-        while sqlite3_step(stmt) == SQLITE_ROW {
-            if let ptr = sqlite3_column_text(stmt, 1), String(cString: ptr) == name { return true }
-        }
-        return false
     }
 
     private func seedHiraganaPreferredIfNeeded() {

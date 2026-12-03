@@ -111,14 +111,13 @@ class InputController: IMKInputController, @unchecked Sendable {
         super.activateServer(sender)
         let ic = self
         MainActor.assumeIsolated {
-            ic.engine.activate(appBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+            ic.engine.activate()
             ic.candidateWindow.dismiss()
         }
     }
 
     override func deactivateServer(_ sender: Any!) {
         engine.cancelAsyncWork()
-        engine.handler.flushDiaryBuffer()
         commitComposition(sender)
         let version = AppVersion.logLabel
         engine.handler.azooKeyConverter.latencyStats.appendToLogForced(

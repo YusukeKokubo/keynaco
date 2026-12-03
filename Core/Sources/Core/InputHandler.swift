@@ -87,10 +87,6 @@ public struct InputHandler {
     var lastCommittedOutput: String? {
         committedHistory.last
     }
-    /// 日記用バッファ: 句点（。！？）で区切られた文を蓄積し、文末でまとめて daily_log へ記録する。
-    public var diaryBuffer: String = ""
-    /// daily_log に記録する際のアプリ bundle ID。InputController がキーイベント処理前に設定する。
-    public var currentAppBundleID: String?
     public mutating func pushCommitted(_ text: String) {
         if InputHandler.sentenceTerminators.contains(text) {
             committedHistory.removeAll()
@@ -127,8 +123,6 @@ public struct InputHandler {
     /// - Parameter trigger: 呼び出し元の確定経路（`CommitTrigger`）
     public mutating func commitComposition(client: TextInputClient, candidate: CandidateContext = .hidden, trigger: CommitTrigger = .enter) {
         guard state.isComposing else { return }
-        // diary_log 用。activate 時に取った値を確定直前に更新（PLAN260718）。
-        currentAppBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         azooKeyConverter.latencyStats.recordConfirmation(selectionDepth: candidate.isVisible ? candidate.selectedRow : nil)
         let inputKey = state.finalizedText
         let normalizedInput = inputKey.allSatisfy({ $0.isASCII }) ? inputKey.lowercased() : inputKey
@@ -257,14 +251,6 @@ public struct InputHandler {
         )
         if !text.isEmpty {
             effects.commits.append(CommittedWord(output: text, reading: state.finalizedText))
-            if InputHandler.sentenceTerminators.contains(text) {
-                if !diaryBuffer.isEmpty {
-                    db.recordDailyLog(output: diaryBuffer + text, appBundleID: currentAppBundleID)
-                    diaryBuffer = ""
-                }
-            } else {
-                diaryBuffer += text
-            }
         }
         pushCommitted(text)
         appendToSessionBuffer(text)
@@ -291,13 +277,6 @@ public struct InputHandler {
         db.recordPrefixes(reading: hiragana, output: text)
         commitText(text: text, client: client)
         return true
-    }
-
-    /// アプリ切り替え時など、文末記号なしに入力が途切れた際にバッファを flush する。
-    public mutating func flushDiaryBuffer() {
-        guard !diaryBuffer.isEmpty else { return }
-        db.recordDailyLog(output: diaryBuffer, appBundleID: currentAppBundleID)
-        diaryBuffer = ""
     }
 
     /// `CandidateAction` を `candidateSession` に反映し marked text を同期する。

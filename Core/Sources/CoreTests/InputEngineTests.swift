@@ -96,12 +96,11 @@ final class InputEngineTests: XCTestCase {
         let engine = makeEngine()
         type(engine, "ai")
         engine.handler.sessionTextBuffer = "前の文"
-        engine.activate(appBundleID: "com.example.next")
+        engine.activate()
 
         XCTAssertFalse(engine.handler.state.isComposing)
         XCTAssertEqual(engine.handler.sessionTextBuffer, "")
         XCTAssertEqual(engine.handler.candidateSession.panelInteraction, .hidden)
-        XCTAssertEqual(engine.handler.currentAppBundleID, "com.example.next")
         XCTAssertFalse(engine.scheduler.hasPendingWork)
     }
 

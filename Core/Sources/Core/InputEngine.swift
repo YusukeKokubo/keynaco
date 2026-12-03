@@ -111,7 +111,7 @@ public final class InputEngine {
     }
 
     /// 入力ソースが有効になった直後（`activateServer`）。前のアプリの組成・文脈・候補を持ち越さない。
-    public func activate(appBundleID: String?) {
+    public func activate() {
         cancelAsyncWork()
         handler.state = CompositionState()
         handler.invalidateMarkedTextSyncCache()
@@ -122,7 +122,6 @@ public final class InputEngine {
         handler.ignoreNextModeSwitch = true
         handler.deferAzooKeyWhileTyping = true
         handler.candidateSession.reset()
-        handler.currentAppBundleID = appBundleID
     }
 
     /// IMK の `commitComposition`（フォーカス移動・入力ソース切替）。表示中の選択で組成を確定し、文脈を捨てる。
