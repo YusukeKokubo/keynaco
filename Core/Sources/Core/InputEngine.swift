@@ -88,16 +88,15 @@ public final class InputEngine {
         )
         if !settled.keptPending { signpost.discardOpenFetch() }
 
+        let logs = drainLogs()
         let result = KeyDownResult(
             consumed: consumed,
             candidateAction: action,
             insertedTexts: recorder.insertedTexts,
             penalized: handler.lastKeyDownDidPenalize,
-            sessionRecord: handler.pendingSessionRecord,
-            divergenceRecord: handler.pendingDivergenceRecord
+            sessionRecord: logs.sessionRecord,
+            divergenceRecord: logs.divergenceRecord
         )
-        handler.pendingSessionRecord = nil
-        handler.pendingDivergenceRecord = nil
 
         let composedHiraganaWasEmpty = composedHiraganaBefore.isEmpty
         let newSnapshot = composedHiraganaWasEmpty && !handler.state.composedHiragana.isEmpty
@@ -124,6 +123,62 @@ public final class InputEngine {
 
     public func cancelAsyncWork() {
         scheduler.cancelPendingWork()
+    }
+
+    /// 入力ソースが有効になった直後（`activateServer`）。前のアプリの組成・文脈・候補を持ち越さない。
+    public func activate(appBundleID: String?) {
+        cancelAsyncWork()
+        handler.state = CompositionState()
+        handler.invalidateMarkedTextSyncCache()
+        handler.committedHistory = []
+        handler.sessionTextBuffer = ""
+        LeftContextSource.resetCache(&handler.leftContextIMKCache)
+        handler.leftContext = .empty
+        handler.ignoreNextModeSwitch = true
+        handler.deferAzooKeyWhileTyping = true
+        handler.candidateSession.reset()
+        handler.currentAppBundleID = appBundleID
+    }
+
+    /// IMK の `commitComposition`（フォーカス移動・入力ソース切替）。表示中の選択で組成を確定し、文脈を捨てる。
+    /// 組成ひらがな無しで候補だけ出とる状態（括弧モード以外）は確定せず `nil` を返す。
+    public func commitForDeactivation(client: TextInputClient) -> SessionLogs? {
+        cancelAsyncWork()
+        let session = handler.candidateSession
+        guard !(session.isVisible && handler.state.composedHiragana.isEmpty && !session.isBracketMode) else {
+            return nil
+        }
+        handler.commitComposition(client: client, candidate: session.makeContext(), trigger: .deactivate)
+        let logs = drainLogs()
+        handler.candidateSession.reset()
+        LeftContextSource.resetCache(&handler.leftContextIMKCache)
+        handler.leftContext = .empty
+        return logs
+    }
+
+    /// 候補ウィンドウの削除ボタン（キー経路外）。履歴から消して行を除く。marked text の同期はホストが行う。
+    /// キーボードの Shift+Delete は `CandidateAction.deleteSelected` 経由で、こちらは通らない。
+    public func deleteCandidate(text: String, at row: Int) {
+        handler.db.deleteHistory(output: text)
+        handler.invalidateLocalSourcesCache()
+        handler.candidateSession.removeCandidate(at: row)
+    }
+
+    public struct SessionLogs: Sendable {
+        public let sessionRecord: InputSessionRecord?
+        public let divergenceRecord: CandidateDivergenceRecord?
+    }
+
+    /// `commitComposition` / `doEscape` が `InputHandler` に置いた記録を引き取る。
+    private func drainLogs() -> SessionLogs {
+        defer {
+            handler.pendingSessionRecord = nil
+            handler.pendingDivergenceRecord = nil
+        }
+        return SessionLogs(
+            sessionRecord: handler.pendingSessionRecord,
+            divergenceRecord: handler.pendingDivergenceRecord
+        )
     }
 
     /// Space 押下で debounce を潰す前に rich キャッシュを温める。

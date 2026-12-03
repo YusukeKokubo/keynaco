@@ -39,9 +39,7 @@ class InputController: IMKInputController, @unchecked Sendable {
             ic.candidateWindow.onDelete = { [weak ic] (text: String, row: Int) in
                 MainActor.assumeIsolated {
                     guard let ic else { return }
-                    ic.engine.handler.db.deleteHistory(output: text)
-                    ic.engine.handler.invalidateLocalSourcesCache()
-                    ic.engine.handler.candidateSession.removeCandidate(at: row)
+                    ic.engine.deleteCandidate(text: text, at: row)
                     ic.candidateWindow.apply(
                         ic.makeCandidatePanelModel(),
                         layout: .refreshInPlace
@@ -115,17 +113,7 @@ class InputController: IMKInputController, @unchecked Sendable {
         super.activateServer(sender)
         let ic = self
         MainActor.assumeIsolated {
-            ic.engine.cancelAsyncWork()
-            ic.engine.handler.state = CompositionState()
-            ic.engine.handler.invalidateMarkedTextSyncCache()
-            ic.engine.handler.committedHistory = []
-            ic.engine.handler.sessionTextBuffer = ""
-            LeftContextSource.resetCache(&ic.engine.handler.leftContextIMKCache)
-            ic.engine.handler.leftContext = .empty
-            ic.engine.handler.ignoreNextModeSwitch = true
-            ic.engine.handler.deferAzooKeyWhileTyping = true
-            ic.engine.handler.candidateSession.reset()
-            ic.engine.handler.currentAppBundleID = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+            ic.engine.activate(appBundleID: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
             ic.candidateWindow.dismiss()
         }
     }
@@ -296,25 +284,10 @@ class InputController: IMKInputController, @unchecked Sendable {
         let adapter = IMKTextInputAdapter(sender)
         let ic = self
         MainActor.assumeIsolated {
-            ic.engine.cancelAsyncWork()
-            let session = ic.engine.handler.candidateSession
-            guard !(
-                session.isVisible
-                    && ic.engine.handler.state.composedHiragana.isEmpty
-                    && !session.isBracketMode
-            ) else { return }
-            ic.engine.handler.commitComposition(client: adapter, candidate: session.makeContext(), trigger: .deactivate)
+            guard let logs = ic.engine.commitForDeactivation(client: adapter) else { return }
             ic.flushPendingInputRecord()
-            ic.absorbLogs(
-                sessionRecord: ic.engine.handler.pendingSessionRecord,
-                divergenceRecord: ic.engine.handler.pendingDivergenceRecord
-            )
-            ic.engine.handler.pendingSessionRecord = nil
-            ic.engine.handler.pendingDivergenceRecord = nil
+            ic.absorbLogs(sessionRecord: logs.sessionRecord, divergenceRecord: logs.divergenceRecord)
             ic.flushPendingInputRecord()
-            ic.engine.handler.candidateSession.reset()
-            LeftContextSource.resetCache(&ic.engine.handler.leftContextIMKCache)
-            ic.engine.handler.leftContext = .empty
             ic.candidateWindow.dismiss()
         }
     }

@@ -89,6 +89,41 @@ final class InputEngineTests: XCTestCase {
             return XCTFail("unconsumed key renders .none, got \(String(describing: renders.last))")
         }
     }
+
+    func testActivateDropsCompositionAndContextFromPreviousApp() {
+        let engine = makeEngine()
+        type(engine, "ai")
+        engine.handler.sessionTextBuffer = "前の文"
+        engine.activate(appBundleID: "com.example.next")
+
+        XCTAssertFalse(engine.handler.state.isComposing)
+        XCTAssertEqual(engine.handler.sessionTextBuffer, "")
+        XCTAssertEqual(engine.handler.candidateSession.panelInteraction, .hidden)
+        XCTAssertEqual(engine.handler.currentAppBundleID, "com.example.next")
+        XCTAssertFalse(engine.scheduler.hasPendingWork)
+    }
+
+    func testCommitForDeactivationCommitsCompositionAndReturnsLogs() {
+        let engine = makeEngine()
+        type(engine, "ai")
+        let logs = engine.commitForDeactivation(client: client)
+
+        XCTAssertEqual(client.inserted, ["あい"])
+        XCTAssertEqual(logs?.sessionRecord?.committed, "あい")
+        XCTAssertFalse(engine.handler.state.isComposing)
+        XCTAssertNil(engine.handler.pendingSessionRecord)
+    }
+
+    func testDeleteCandidateRemovesHistoryAndRow() {
+        let engine = makeEngine()
+        engine.handler.db.recordPrefixes(reading: "かんじ", output: "幹事")
+        engine.handler.candidateSession.apply(.show(candidates: ["幹事", "漢字"], fixedEnd: 0))
+
+        engine.deleteCandidate(text: "幹事", at: 0)
+
+        XCTAssertEqual(engine.handler.candidateSession.candidates, ["漢字"])
+        XCTAssertFalse(engine.handler.db.fetchAllHistory().contains { $0.output == "幹事" })
+    }
 }
 
 private final class LinesStub: BaseAzooKeyStub, @unchecked Sendable {
