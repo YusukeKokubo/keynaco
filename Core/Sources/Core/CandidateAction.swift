@@ -74,11 +74,6 @@ public struct CandidateContext: Sendable {
     }
 
     /// 選択行の助詞トリム可否。範囲外なら false。
-    /// 選択行の出どころ（数字・日時・履歴…）。行が無い・source 未設定なら nil。
-    public var selectedSource: ScoredCandidate.Source? {
-        rows.indices.contains(selectedRow) ? rows[selectedRow].source : nil
-    }
-
     public var selectedShouldTrimTrailingJoshi: Bool {
         guard rows.indices.contains(selectedRow) else { return false }
         return rows[selectedRow].trimsTrailingJoshi

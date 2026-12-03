@@ -127,8 +127,10 @@ public struct InputHandler {
         let prevReadingForReTyped = lastCommittedReading
         let committedText: String
         if candidate.isVisible, let selected = candidate.selectedText {
-            // 数字・日時は読みから毎回作る候補なので学習しない（行の source で判定。作り直すと「いま」の時刻がずれる）。
-            let isGenerated = candidate.selectedSource == .number || candidate.selectedSource == .dateTime
+            // 数字・日時は読みから毎回作る候補なので学習しない。行の source は dedup で履歴や AzooKey に
+            // 上書きされうるので、読みから作り直して照合する。
+            let isGenerated = Self.generateDateTimeCandidates(for: normalizedInput).contains(selected)
+                || Self.generateNumberCandidates(for: normalizedInput).contains(selected)
             if !isGenerated && !Self.isPunctuation(selected) {
                 let reading = resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: selected)
                 db.recordPrefixes(

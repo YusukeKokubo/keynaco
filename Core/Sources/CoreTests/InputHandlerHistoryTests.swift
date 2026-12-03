@@ -38,6 +38,16 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
         XCTAssertEqual(row?.source, .historyPrefix)
     }
 
+    /// 数字候補は dedup で履歴の行に上書きされていても学習しない（行の source では判定できない）。
+    func testNumberCandidateShownAsHistoryRowIsNotRecorded() {
+        for c in "1234" { type(chars: String(c), base: String(c)) }
+        arrangePanel(selectedRow: 0, selectedText: "1,234", explicit: true,
+                     rows: [CandidateRow(text: "1,234", source: .historyExact, trimsTrailingJoshi: false)])
+        handler.commitComposition(client: client, candidate: handler.candidateSession.makeContext())
+        XCTAssertEqual(client.inserted, ["1,234"])
+        XCTAssertTrue(handler.db.exactOutputs(reading: "1234").isEmpty)
+    }
+
     // MARK: - ひらがなパススルーの history 記録除外
 
     func testHiraganaPassthroughNotRecorded() {
