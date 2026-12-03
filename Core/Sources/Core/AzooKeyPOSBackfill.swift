@@ -14,15 +14,12 @@ public struct POSBackfillResult: Sendable, Equatable {
 
 /// 未分類 history を AzooKey 辞書で一括再分類する。
 public enum AzooKeyPOSBackfill {
-    nonisolated(unsafe) private static let sharedConverter = AzooKeyConverter()
-
     /// `limit` 省略時は未分類 output を全件処理する（1 パス）。
     public static func run(
         db: DatabaseManager = .shared,
-        converter: AzooKeyConverting? = nil,
+        converter: AzooKeyConverting,
         limit: Int? = nil
     ) -> POSBackfillResult {
-        let converter = converter ?? sharedConverter
         let entries = db.fetchUnclassifiedHistoryEntries(limit: limit)
         var classified = 0
         var skipped = 0

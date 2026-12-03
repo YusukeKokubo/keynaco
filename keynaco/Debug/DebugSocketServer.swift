@@ -23,10 +23,10 @@ final class DebugSocketServer: @unchecked Sendable {
 
     private var serverFd: Int32 = -1
     let engine = InputEngine(
-        handler: InputHandler(db: DatabaseManager(inMemory: true), azooKeyConverter: ZenzaiSettings.makeConverter())
+        handler: InputHandler(db: DatabaseManager(inMemory: true), azooKeyConverter: ZenzaiSettings.makeScratchConverter())
     )
     /// 本番 InputController の変換 converter とロック競合しないよう Debug 専用インスタンスを使う。
-    let posLookupConverter = AzooKeyConverter()
+    let posLookupConverter = ZenzaiSettings.makeScratchConverter()
     let mockClient = SocketMockClient()
 
     /// `set_left_context` で明示指定した左コンテキスト。nil なら `mockClient.documentBefore` から自動計算。

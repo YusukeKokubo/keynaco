@@ -44,7 +44,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         zenzaiViewController?.saveToDefaults()
-        NotificationCenter.default.post(name: .keynacoZenzaiSettingsDidChange, object: nil)
+        ZenzaiSettings.reloadIfChanged()
     }
 
     func showSettings(selectingTab index: Int? = nil) {

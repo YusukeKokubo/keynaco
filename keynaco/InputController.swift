@@ -9,7 +9,7 @@ import InputMethodKit
 class InputController: IMKInputController, @unchecked Sendable {
 
     lazy var engine: InputEngine = {
-        var h = InputHandler(azooKeyConverter: ZenzaiSettings.makeConverter())
+        var h = InputHandler(azooKeyConverter: ZenzaiSettings.current)
         h.deferAzooKeyWhileTyping = true
         return InputEngine(handler: h)
     }()
@@ -27,8 +27,6 @@ class InputController: IMKInputController, @unchecked Sendable {
 
     override init!(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
         super.init(server: server, delegate: delegate, client: inputClient)
-        let version = AppVersion.logLabel
-        engine.handler.azooKeyConverter.fetchLogger.appVersion = version
         let ic = self
         MainActor.assumeIsolated {
             ic.candidateWindow = CandidateWindow(
@@ -80,7 +78,7 @@ class InputController: IMKInputController, @unchecked Sendable {
     @MainActor
     private func reloadAzooKeyConverterFromSettings() {
         engine.cancelAsyncWork()
-        engine.handler.azooKeyConverter = ZenzaiSettings.makeConverter()
+        engine.handler.azooKeyConverter = ZenzaiSettings.current
     }
 
     // MARK: - ライフサイクル

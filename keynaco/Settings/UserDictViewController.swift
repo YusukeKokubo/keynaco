@@ -179,7 +179,7 @@ final class UserDictViewController: NSViewController {
             InputController.schedulePOSClassification(
                 output: output,
                 reading: reading,
-                converter: ZenzaiSettings.makeConverter()
+                converter: ZenzaiSettings.current
             )
             readingField.stringValue = ""
             outputField.stringValue  = ""

@@ -21,11 +21,12 @@ final class AzooKeyRichCostHostedTests: XCTestCase {
 
     private static let leftContext = "日本語のテストです"
 
+    @MainActor
     func testWhileTypingRichVsPlain_costPOC() throws {
         guard Bundle.main.url(forResource: "ggml-model-Q5_K_M", withExtension: "gguf") != nil else {
             throw XCTSkip("Zenzai model not in app bundle")
         }
-        let converter = ZenzaiSettings.makeConverter()
+        let converter = ZenzaiSettings.makeScratchConverter()
         guard converter.isZenzaiEnabled else {
             throw XCTSkip("Zenzai disabled in settings")
         }

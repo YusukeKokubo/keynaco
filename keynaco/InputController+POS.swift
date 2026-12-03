@@ -36,8 +36,8 @@ extension InputController {
     }
 
     /// 未分類（pos IS NULL）の履歴を AzooKey で一括再分類する（起動時にバックグラウンド実行）。
-    nonisolated static func performPOSBackfill(limit: Int? = nil) {
-        let result = AzooKeyPOSBackfill.run(limit: limit)
+    nonisolated static func performPOSBackfill(converter: AzooKeyConverting) {
+        let result = AzooKeyPOSBackfill.run(converter: converter)
         if result.total > 0 {
             NSLog(
                 "[keynaco] POS backfill: classified=%d skipped=%d total=%d remaining=%d",

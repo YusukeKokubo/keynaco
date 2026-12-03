@@ -76,7 +76,7 @@ final class ZenzaiViewController: NSViewController {
 
     @objc private func applyTapped() {
         saveToDefaults()
-        NotificationCenter.default.post(name: .keynacoZenzaiSettingsDidChange, object: nil)
+        ZenzaiSettings.reloadIfChanged()
         applyButton.title = "保存しました"
         applyButton.isEnabled = false
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in

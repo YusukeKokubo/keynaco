@@ -11,7 +11,7 @@ extension DebugSocketServer {
     engine.cancelAsyncWork()
     engine.handler.azooKeyConverter.latencyStats.reset()
     let useRealDB = cmd["useRealDB"] as? Bool ?? false
-    let converter = ZenzaiSettings.makeConverter()
+    let converter = ZenzaiSettings.makeScratchConverter()
     if useRealDB {
         engine.handler = InputHandler(db: DatabaseManager.shared, azooKeyConverter: converter)
     } else {
@@ -608,7 +608,7 @@ extension DebugSocketServer {
     }
 
     private func configureBenchmarkConverter(leftContextStr: String) {
-        let converter = ZenzaiSettings.makeConverter()
+        let converter = ZenzaiSettings.makeScratchConverter()
         engine.handler.azooKeyConverter = converter
         engine.handler.leftContext = leftContextStr.isEmpty
             ? .empty

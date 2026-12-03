@@ -7,11 +7,12 @@ final class AzooKeyRichEquivalenceHostedTests: XCTestCase {
 
     private static let words = ["かんじ", "にほん", "さくら"]
 
+    @MainActor
     func testRichCandidatesEquivalence_zenzaiOn_withLeftContext() throws {
         guard Bundle.main.url(forResource: "ggml-model-Q5_K_M", withExtension: "gguf") != nil else {
             throw XCTSkip("Zenzai model not in app bundle")
         }
-        let converter = ZenzaiSettings.makeConverter()
+        let converter = ZenzaiSettings.makeScratchConverter()
         guard converter.isZenzaiEnabled else {
             throw XCTSkip("Zenzai disabled in settings")
         }

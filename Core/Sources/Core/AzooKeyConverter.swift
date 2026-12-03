@@ -43,7 +43,7 @@ public final class AzooKeyConverter: @unchecked Sendable {
     /// whileTyping 非 pause 時の Zenzai `inferenceLimit`（PLAN260704b A2）。pause / explicit は既定 5。
     public static let whileTypingInferenceLimit = 2
     private let baseOptions: ConvertRequestOptions
-    private let memoryURL: URL
+    let memoryURL: URL
     private let zenzaiEnabled: Bool
 
     /// ユーザー設定の Zenzai 有効フラグ。モデル URL 未取得などで実リランキングがフォールバックしていても `true` になり得る（ベストエフォート。プロモート行は辞書 top-1）。
@@ -52,7 +52,6 @@ public final class AzooKeyConverter: @unchecked Sendable {
     public let fetchLogger = FetchLogger()
     private let zenzaiProfile: String
     private let zenzaiInferenceLimit: Int
-    private var commitLockURL: URL { memoryURL.appendingPathComponent(".commit_lock") }
 
     private static func cacheKey(segment: String, leftSideContext: String?, richCandidates: Bool) -> String {
         // 読み2文字以下はZenzaiの文脈効果がほぼなく、文脈をキーに含めるとミス率が急増するため除外する
@@ -81,25 +80,16 @@ public final class AzooKeyConverter: @unchecked Sendable {
         }
     }
 
-    /// XCTest 並列実行時に学習メモリのファイル競合を避けるため、テスト中はインスタンスごとに隔離する。
+    /// 本番 IME の学習メモリ。テストプロセス（XCTest がロード済み）ではインスタンスごとの一時ディレクトリにする。
+    /// `swift test` は `XCTestConfigurationFilePath` を立てないため、環境変数ではなくクラスの有無で判定する。
     private static func defaultMemoryURL() -> URL {
-        let appSupport = FileManager.default
-            .urls(for: .applicationSupportDirectory, in: .userDomainMask)
-            .first!
-            .appendingPathComponent("keynaco")
-        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+        if NSClassFromString("XCTestCase") != nil {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("keynaco-tests-\(UUID().uuidString)", isDirectory: true)
         }
-        return appSupport
-    }
-
-    private static func clearLearningData(at url: URL) {
-        let fm = FileManager.default
-        guard let files = try? fm.contentsOfDirectory(atPath: url.path) else { return }
-        for file in files where file.hasPrefix("memory") {
-            try? fm.removeItem(at: url.appendingPathComponent(file))
-        }
+        return FileManager.default
+            .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("keynaco")
     }
 
     /// アプリバンドル内の Zenzai 量子化モデル。見つからない場合は Zenzai をオフにフォールバックする。
@@ -174,20 +164,18 @@ public final class AzooKeyConverter: @unchecked Sendable {
         candidateCacheKeys.first { Self.cacheSegment(fromCacheKey: $0).count > 2 }
     }
 
-    public convenience init() {
-        self.init(zenzaiEnabled: false, zenzaiProfile: "", zenzaiInferenceLimit: 5)
-    }
-
-    public init(zenzaiEnabled: Bool = false, zenzaiProfile: String = "", zenzaiInferenceLimit: Int = 5) {
+    /// - Parameter memoryURL: 学習メモリの置き場所。`nil` なら本番の場所（テスト中は一時ディレクトリ）。
+    public init(
+        zenzaiEnabled: Bool = false,
+        zenzaiProfile: String = "",
+        zenzaiInferenceLimit: Int = 5,
+        memoryURL: URL? = nil
+    ) {
         self.zenzaiEnabled = zenzaiEnabled
         self.zenzaiProfile = zenzaiProfile
         self.zenzaiInferenceLimit = max(1, min(zenzaiInferenceLimit, 50))
-        self.memoryURL = Self.defaultMemoryURL()
-        try? FileManager.default.createDirectory(at: memoryURL, withIntermediateDirectories: true)
-        if FileManager.default.fileExists(atPath: memoryURL.appendingPathComponent(".commit_lock").path) {
-            Self.clearLearningData(at: memoryURL)
-            try? FileManager.default.removeItem(at: memoryURL.appendingPathComponent(".commit_lock"))
-        }
+        self.memoryURL = memoryURL ?? Self.defaultMemoryURL()
+        try? FileManager.default.createDirectory(at: self.memoryURL, withIntermediateDirectories: true)
         baseOptions = ConvertRequestOptions(
             N_best: 10,
             // 組成中の予測補完。漢字を伸ばす内容語補完（内閣→内閣府/総理大臣）だけを候補に追加する。
@@ -200,8 +188,8 @@ public final class AzooKeyConverter: @unchecked Sendable {
             requireEnglishPrediction: .disabled,
             keyboardLanguage: .ja_JP,
             learningType: .inputAndOutput,
-            memoryDirectoryURL: memoryURL,
-            sharedContainerURL: memoryURL,
+            memoryDirectoryURL: self.memoryURL,
+            sharedContainerURL: self.memoryURL,
             textReplacer: .empty,
             specialCandidateProviders: nil,
             metadata: nil
@@ -476,11 +464,10 @@ public final class AzooKeyConverter: @unchecked Sendable {
 
     public func commit(reading: String, text: String) {
         guard let candidate = cachedCandidate(reading: reading, text: text) else { return }
+        // 書き込み途中で落ちた場合の復旧は AzooKey の `.pause` + `.2` 手順に任せる（独自に学習ファイルを消さない）。
         locked.withLock { c in
-            FileManager.default.createFile(atPath: commitLockURL.path, contents: nil)
             c.updateLearningData(candidate)
             c.commitUpdateLearningData()
-            try? FileManager.default.removeItem(at: commitLockURL)
         }
         purgeCache(forReading: reading)
     }

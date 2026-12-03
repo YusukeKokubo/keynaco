@@ -42,8 +42,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         Task.detached(priority: .background) {
             FetchLogger.trimIfNeeded(fileURL: FetchLogger.logURL)
         }
+        let converter = ZenzaiSettings.current
         Task.detached(priority: .background) {
-            InputController.performPOSBackfill()
+            InputController.performPOSBackfill(converter: converter)
         }
     }
 
