@@ -128,8 +128,10 @@ public struct InputHandler {
         let committedText: String
         if candidate.isVisible, let selected = candidate.selectedText {
             // 数字・日時は読みから毎回作る候補なので学習しない。行の source は dedup で履歴や AzooKey に
-            // 上書きされうるので、読みから作り直して照合する。
-            let isGenerated = Self.generateDateTimeCandidates(for: normalizedInput).contains(selected)
+            // 上書きされうるので作り直し照合もする。作り直しは表示後に分が変わると外れるので source も見る。
+            let source = candidate.rows.indices.contains(candidate.selectedRow) ? candidate.rows[candidate.selectedRow].source : nil
+            let isGenerated = source == .number || source == .dateTime
+                || Self.generateDateTimeCandidates(for: normalizedInput).contains(selected)
                 || Self.generateNumberCandidates(for: normalizedInput).contains(selected)
             if !isGenerated && !Self.isPunctuation(selected) {
                 let reading = resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: selected)

@@ -229,6 +229,8 @@ class InputController: IMKInputController, @unchecked Sendable {
         // 英数/かなキーと同じ経路に流し、英字モードに入る前の確定（組成・括弧候補）を共有する。
         if event.type == .flagsChanged && event.keyCode == KeyCode.capsLock {
             let modeKey = event.modifierFlags.contains(.capsLock) ? KeyCode.eisu : KeyCode.kana
+            // 物理キーの切替なので、activate 直後の IMK echo 抑制に食わせない。
+            engine.handler.ignoreNextModeSwitch = false
             activeIMKClient = sender as AnyObject?
             let adapter = IMKTextInputAdapter(sender)
             let ic: InputController = self

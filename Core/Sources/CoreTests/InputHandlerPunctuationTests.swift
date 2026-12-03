@@ -194,6 +194,14 @@ final class InputHandlerPunctuationTests: InputHandlerTestCase {
         XCTAssertTrue(handler.isAsciiMode)
     }
 
+    func testEisuKeepsExplicitlySelectedConversion() {
+        typeRomaji("kannji")
+        arrangePanel(selectedRow: 0, selectedText: "漢字", explicit: true)
+        _ = handleAndApply(keyCode: KeyCode.eisu)
+        XCTAssertEqual(client.inserted, ["漢字"])
+        XCTAssertTrue(handler.isAsciiMode)
+    }
+
     func testBracketEscapeCancels() {
         type(chars: "[", base: "[")
         let ctx = CandidateContext(isVisible: true, selectedRow: 0, selectedText: "「")

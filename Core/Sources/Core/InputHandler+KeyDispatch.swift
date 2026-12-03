@@ -104,7 +104,8 @@ extension InputHandler {
             client.insertText(candidate.selectedText ?? "")
             action = .dismiss
         } else if state.isComposing {
-            commitComposition(client: client)
+            // 明示的に選んだ変換は残し、打鍵中の passive 候補は読みのまま確定する（Enter と同じ）。
+            commitComposition(client: client, candidate: candidate.panelInteraction == .explicit ? candidate : .hidden)
             action = .dismiss
         }
         isAsciiMode = true
