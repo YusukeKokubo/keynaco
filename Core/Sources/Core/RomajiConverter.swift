@@ -192,15 +192,6 @@ struct RomajiConverter {
                 return (converted, remaining)
             }
 
-            // prefix の最長一致を探す
-            let maxPrefixLen = min(4, remaining.count)
-            for len in stride(from: maxPrefixLen, through: 1, by: -1) {
-                let candidate = String(remaining.prefix(len))
-                if prefixes.contains(candidate) {
-                    return (converted, remaining)
-                }
-            }
-
             // どのテーブルエントリの prefix にもならない → そのまま出力
             converted += String(remaining.removeFirst())
         }
@@ -287,16 +278,6 @@ struct RomajiConverter {
             result += single[c] ?? String(c); i += 1
         }
         return result
-    }
-
-    /// - Returns: `convertedKana` は確定済みひらがな、`remaining` は未確定ローマ字
-    static func resolveRomajiPrefix(_ romaji: String) -> (convertedKana: String, remaining: String) {
-        let result = convert(romaji)
-        return (result.converted, result.pending)
-    }
-
-    static func isValidRomajiPrefix(_ romaji: String) -> Bool {
-        romaji.isEmpty || prefixes.contains(romaji.lowercased())
     }
 
     /// 確定時に pending のローマ字を強制変換する。"n" → "ん" 等。

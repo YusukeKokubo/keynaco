@@ -12,6 +12,14 @@ final class RomajiConverterTests: XCTestCase {
 
     // MARK: - 基本的な変換
 
+    /// 表に無い打ち間違い（`kq`）は素の英字で出し、後ろの打鍵は普通に変換する。
+    /// 先頭の 1 文字が prefix だからといって残り全部を pending に留めない。
+    func testTypoDoesNotKeepFollowingInputPending() {
+        assertConvert("kq", converted: "kq", pending: "")
+        assertConvert("kqkakikuke", converted: "kqかきくけ", pending: "")
+        assertConvert("kqk", converted: "kq", pending: "k")
+    }
+
     func testVowels() {
         assertConvert("a", converted: "あ", pending: "")
         assertConvert("i", converted: "い", pending: "")
@@ -148,24 +156,5 @@ final class RomajiConverterTests: XCTestCase {
 
     func testHyphenToLongVowel() {
         assertConvert("ra-men", converted: "らーめ", pending: "n")
-    }
-
-    // MARK: - resolveRomajiPrefix
-
-    func testResolveRomajiPrefix_pendingSyllable() {
-        let result = RomajiConverter.resolveRomajiPrefix("k")
-        XCTAssertEqual(result.convertedKana, "")
-        XCTAssertEqual(result.remaining, "k")
-    }
-
-    func testResolveRomajiPrefix_completedSyllable() {
-        let result = RomajiConverter.resolveRomajiPrefix("ka")
-        XCTAssertEqual(result.convertedKana, "か")
-        XCTAssertEqual(result.remaining, "")
-    }
-
-    func testResolveRomajiPrefix_invalidPrefix() {
-        let result = RomajiConverter.resolveRomajiPrefix("gz")
-        XCTAssertFalse(RomajiConverter.isValidRomajiPrefix(result.remaining))
     }
 }
