@@ -12,6 +12,10 @@ public final class AzooKeyAsyncScheduler {
     /// keyDown ごとに進む連番（peek 計測用）。子音キーで据え置かれる `candidateGeneration` とは別物。
     public private(set) var keyDownSequence = 0
     private var pendingTask: Task<Void, Never>?
+    /// `true` なら `schedule` は debounce の Task を起こさず、`releaseHeldFetch()` が呼ばれるまで取得を預かる。
+    /// 候補が届く瞬間を打鍵列の中に置いて総当たりするテスト用。届いてからの判定と適用は本番と同じ経路を通る。
+    public var holdsFetchUntilReleased = false
+    private var heldFetch: (@MainActor () async -> Void)?
     /// `pendingTask` が取りに行っとる読み・左文脈。`WhileTypingFetchRetention` の判定に使う。
     public private(set) var pendingReading: String?
     public private(set) var pendingLeftContext: String?
@@ -19,6 +23,7 @@ public final class AzooKeyAsyncScheduler {
     public private(set) var lastInterKeyIntervalMs: Double?
 
     public var hasPendingWork: Bool {
+        if heldFetch != nil { return true }
         guard let pendingTask else { return false }
         return !pendingTask.isCancelled
     }
@@ -88,6 +93,7 @@ public final class AzooKeyAsyncScheduler {
 
     private func clearPendingTask() {
         pendingTask = nil
+        heldFetch = nil
         pendingReading = nil
         pendingLeftContext = nil
     }
@@ -121,12 +127,7 @@ public final class AzooKeyAsyncScheduler {
         let token = scheduleToken
         pendingReading = reading
         pendingLeftContext = leftSideContext
-        pendingTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: debounceNanoseconds)
-            guard !Task.isCancelled else {
-                clearPendingTask(token: token)
-                return
-            }
+        let fetch: @MainActor () async -> Void = { [self] in
             guard candidateGeneration == generation else {
                 clearPendingTask(token: token)
                 return
@@ -170,6 +171,24 @@ public final class AzooKeyAsyncScheduler {
                 onComplete(candidates)
             }
         }
+        if holdsFetchUntilReleased {
+            heldFetch = fetch
+            return
+        }
+        pendingTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: debounceNanoseconds)
+            guard !Task.isCancelled else {
+                clearPendingTask(token: token)
+                return
+            }
+            await fetch()
+        }
+    }
+
+    /// `holdsFetchUntilReleased` で預かった取得を今走らせる。打鍵で世代が進んで捨てられとれば何もしない。
+    public func releaseHeldFetch() async {
+        guard let fetch = heldFetch else { return }
+        await fetch()
     }
 
     /// pending が解消するまで待つ。タイムアウト時は `false`。

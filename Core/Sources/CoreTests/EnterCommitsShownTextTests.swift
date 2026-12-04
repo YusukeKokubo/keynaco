@@ -4,15 +4,17 @@ import XCTest
 
 /// 「Enter で確定するのは、今見えとるもの」を小さいキー集合の全打鍵列で確かめる。
 /// 例を手で選ぶと `ri-` + `n` + Enter（7426d5f）や括弧の連打のような組み合わせを見落とすので、長さ 4 まで総当たりする。
+/// 本番と同じく打鍵中の候補は非同期で届く。`arrive` は預かった取得をその時点で届ける出来事で、届く順序も総当たりに入る。
 @MainActor
 final class EnterCommitsShownTextTests: XCTestCase {
     private enum Key: String, CaseIterable, CustomStringConvertible {
-        case a, k, n, comma = ",", space = "␣", down = "↓", up = "↑", backspace = "⌫", escape = "⎋"
+        case a, k, n, comma = ",", space = "␣", down = "↓", up = "↑", backspace = "⌫", escape = "⎋", arrive = "★"
 
         var description: String { rawValue }
 
-        var stroke: InputEngine.KeyStroke {
+        var stroke: InputEngine.KeyStroke? {
             switch self {
+            case .arrive: nil
             case .a, .k, .n: .init(keyCode: 0, characters: rawValue, baseCharacters: rawValue, modifiers: [])
             case .comma: .init(keyCode: 43, characters: ",", baseCharacters: ",", modifiers: [])
             case .space: .init(keyCode: KeyCode.space, characters: " ", baseCharacters: " ", modifiers: [])
@@ -31,18 +33,21 @@ final class EnterCommitsShownTextTests: XCTestCase {
         renderCandidates: { _, _ in }
     )
 
-    func testEnterCommitsWhatIsShownForEveryShortKeySequence() {
+    func testEnterCommitsWhatIsShownForEveryShortKeySequence() async {
         var violations: [String] = []
-        var pendingTailDropped: [String] = []
         for keys in Self.sequences(upTo: 4) {
-            let observation = Self.observeEnter(after: keys)
-            violations += observation.violations
-            if let dropped = observation.pendingTailDropped { pendingTailDropped.append(dropped) }
+            violations += await Self.pressEnter(after: keys).violations
         }
         XCTAssertTrue(violations.isEmpty, "\(violations.count) 件:\n" + violations.prefix(10).joined(separator: "\n"))
-        XCTExpectFailure("明示選択中に未吸収ローマ字があると、marked は「候補+ローマ字」なのに Enter は候補だけ確定してローマ字が消える") {
-            XCTAssertTrue(pendingTailDropped.isEmpty, pendingTailDropped.prefix(3).joined(separator: "\n"))
-        }
+    }
+
+    /// 明示選択中に未吸収ローマ字があると、marked は「候補+ローマ字」なのに Enter は候補だけ確定してローマ字が消える。
+    /// `aak` と速く打つと「ああ」の候補が `k` のあとに届き（子音キーは取得を生かす）、そこで ↓ を押すと起きる。
+    /// df7dc2e の「Enter は見えとる候補行で確定」の延長として今はこの挙動。変えるならこのテストと上の総当たりの除外を直す。
+    func testEnterInExplicitSelectionDropsPendingRomaji() async {
+        let result = await Self.pressEnter(after: [.a, .a, .k, .arrive, .down])
+        XCTAssertEqual(result.marked, "字ああk")
+        XCTAssertEqual(result.committed, "字ああ")
     }
 
     private static func sequences(upTo length: Int) -> [[Key]] {
@@ -55,12 +60,21 @@ final class EnterCommitsShownTextTests: XCTestCase {
         return all
     }
 
-    private static func observeEnter(after keys: [Key]) -> (violations: [String], pendingTailDropped: String?) {
+    private static func pressEnter(after keys: [Key]) async -> (marked: String, committed: String, violations: [String]) {
         let db = DatabaseManager(inMemory: true)
         db.seedHiraganaPreferredWords()
         let engine = InputEngine(handler: InputHandler(db: db, azooKeyConverter: ReadingEchoStub()))
+        engine.activate()
+        engine.handler.ignoreNextModeSwitch = false
+        engine.scheduler.holdsFetchUntilReleased = true
         let client = MockTextClient()
-        for key in keys { _ = engine.keyDown(key.stroke, client: client, environment: environment) }
+        for key in keys {
+            if let stroke = key.stroke {
+                _ = engine.keyDown(stroke, client: client, environment: environment)
+            } else {
+                await engine.scheduler.releaseHeldFetch()
+            }
+        }
 
         let session = engine.handler.candidateSession
         let state = engine.handler.state
@@ -71,22 +85,41 @@ final class EnterCommitsShownTextTests: XCTestCase {
 
         let label = "\(keys.map(\.description).joined()) marked=\(marked) committed=\(committed)"
         var violations: [String] = []
-        guard session.isVisible, let highlighted = session.selectedText else {
-            if marked != state.composingText { violations.append("marked が組成と違う: \(label)") }
+        let markedForState = MarkedTextSync.resolve(
+            isBracketMode: session.isBracketMode,
+            candidateVisible: session.isVisible,
+            isExplicitlySelected: session.isExplicitlySelected,
+            composedHiragana: state.composedHiragana,
+            pendingRomaji: state.pendingRomaji,
+            composingText: state.composingText,
+            selectedCandidate: session.selectedText
+        )
+        if marked != markedForState { violations.append("入力欄の marked が今の状態からずれとる: \(label) expected=\(markedForState)") }
+        if session.isVisible, let highlighted = session.selectedText {
+            if committed != highlighted { violations.append("ハイライト行と違うものを確定: \(label) highlighted=\(highlighted)") }
+            let markedShowsCandidate = session.isBracketMode || (session.isExplicitlySelected && state.pendingRomaji.isEmpty)
+            if markedShowsCandidate, marked != committed { violations.append("見えとる marked と確定が違う: \(label)") }
+        } else {
             let expected = state.composedHiragana + RomajiConverter.forceFinalize(state.pendingRomaji)
             if committed != expected { violations.append("候補なしの確定が組成と違う: \(label) expected=\(expected)") }
-            return (violations, nil)
         }
-        if committed != highlighted { violations.append("ハイライト行と違うものを確定: \(label) highlighted=\(highlighted)") }
-        guard session.isExplicitlySelected || session.isBracketMode else { return (violations, nil) }
-        if !state.pendingRomaji.isEmpty, !session.isBracketMode { return (violations, label) }
-        if marked != committed { violations.append("見えとる marked と確定が違う: \(label)") }
-        return (violations, nil)
+        return (marked, committed, violations)
     }
 }
 
+/// 本番の converter と同じく、取得した読みをキャッシュし、より短い読みのキャッシュを暫定表示に流用させる。
 private final class ReadingEchoStub: BaseAzooKeyStub, @unchecked Sendable {
+    private var fetched: [String: [AzooKeyCandidate]] = [:]
+
     override func requestCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool) -> [AzooKeyCandidate] {
-        ["漢\(hiragana)", "字\(hiragana)"].map { AzooKeyCandidate.text($0) }
+        let candidates = ["漢\(hiragana)", "字\(hiragana)"].map { AzooKeyCandidate.text($0) }
+        fetched[hiragana] = candidates
+        return candidates
+    }
+
+    override func peekCachedCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool) -> AzooKeyCachePeek? {
+        if let exact = fetched[hiragana] { return AzooKeyCachePeek(candidates: exact, match: .exact) }
+        guard let longest = fetched.filter({ hiragana.hasPrefix($0.key) }).max(by: { $0.key.count < $1.key.count }) else { return nil }
+        return AzooKeyCachePeek(candidates: longest.value, match: .prefix(sourceReading: longest.key))
     }
 }
