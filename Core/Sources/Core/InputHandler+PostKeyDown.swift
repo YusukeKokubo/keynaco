@@ -14,6 +14,9 @@ extension InputHandler {
         didInsertText: Bool,
         newIMKSnapshot: IMKSurroundingSnapshot?
     ) {
+        // 確定でクライアントの marked text は消えとる。括弧の連打（`??`）のように確定前と同じ文字列を出し直すとき、
+        // dedup キャッシュが残っとると setMarkedText を飛ばして何も表示されん。
+        if didInsertText { invalidateMarkedTextSyncCache() }
         applyCandidateAction(action, client: client)
         let needsIMKMaintenance = consumed
             || leftContextIMKCache.isInvalidated
