@@ -47,7 +47,6 @@ import Foundation
 // - キー処理後の候補/marked・IMK キャッシュ更新は本番と同じ `InputEngine.keyDown`（キャッシュは更新されるが sandbox の解決では読まない）
 // - `makeResponse` / キー処理前の `syncLeftSideContext` で `handler.leftContext` を再計算
 // - `set_surrounding` / `set_left_context` も `syncLeftSideContext` 後に `leftSideContext` を返す
-// - `documentBefore` が `sessionTextBuffer` の内容を既に含む場合、結合結果に短い重複が出ることがある（本番 IMK も同様）
 //
 // ## 新規コードの入口
 //
@@ -58,41 +57,19 @@ public enum LeftContextSource {
 
     // MARK: - 結合ロジック（旧 LeftContextResolver）
 
-    /// IMK `before` 単体の上限（カーソル近傍の末尾側）
+    /// IMK `before` の上限（カーソル近傍の末尾側）
     static let maxBeforeLength = 300
-    /// `sessionBuffer + before` 結合後の上限
-    static let maxCombinedLength = 400
 
-    /// `sessionBuffer` と IMK `before` を結合して左文脈文字列を作る。
-    ///
-    /// 結合ルール（PLAN260506b）:
-    /// - `before` 単体は最大 `maxBeforeLength` 字（末尾側）
-    /// - `sessionBuffer` が非空のときは全量を先頭に残し、結合総長が `maxCombinedLength` を
-    ///   超えないよう `before` 側のみ切り詰める（`sessionBuffer` は切らない）
+    /// 左文脈を決める。IMK `before` はカーソル左の本文そのもので、このセッションで確定した文字も
+    /// もう含んでいるので、取れたらそれだけを使う（`sessionBuffer` を足すと同じ文が 2 回並ぶ）。
+    /// カーソル位置が分からない・アプリが `before` を返さないときだけ `sessionBuffer` で代用する。
     static func combine(
         sessionBuffer: String,
         imkBefore: String?,
         cursorLocationAvailable: Bool
     ) -> String {
-        guard cursorLocationAvailable else { return sessionBuffer }
-
-        guard let rawBefore = imkBefore, !rawBefore.isEmpty else {
-            return sessionBuffer
-        }
-
-        let beforeTruncated =
-            rawBefore.count > maxBeforeLength
-            ? String(rawBefore.suffix(maxBeforeLength))
-            : rawBefore
-
-        guard !sessionBuffer.isEmpty else { return beforeTruncated }
-
-        let maxBefore = max(0, maxCombinedLength - sessionBuffer.count)
-        let trimmedBefore =
-            beforeTruncated.count > maxBefore
-            ? String(beforeTruncated.suffix(maxBefore))
-            : beforeTruncated
-        return sessionBuffer + trimmedBefore
+        guard cursorLocationAvailable, let before = imkBefore, !before.isEmpty else { return sessionBuffer }
+        return String(before.suffix(maxBeforeLength))
     }
 
     // MARK: - 解決

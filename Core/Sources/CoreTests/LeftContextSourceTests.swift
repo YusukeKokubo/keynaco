@@ -7,15 +7,15 @@ final class LeftContextSourceTests: XCTestCase {
 
     func testProductionCacheHit() {
         var cache: LeftContextIMKCache = .valid(IMKSurroundingSnapshot(
-            location: 10, before: "今日は", after: ""
+            location: 10, before: "今日は東京", after: ""
         ))
         let ctx = LeftContextSource.resolveProduction(
             sessionBuffer: "東京",
             cache: &cache,
             cursorLocation: 10
         )
-        XCTAssertEqual(ctx.combined, "東京今日は")
-        XCTAssertEqual(ctx.imkBefore, "今日は")
+        XCTAssertEqual(ctx.combined, "今日は東京")
+        XCTAssertEqual(ctx.imkBefore, "今日は東京")
         XCTAssertNotNil(cache.snapshot)
     }
 
@@ -113,10 +113,10 @@ final class LeftContextSourceTests: XCTestCase {
     func testSandboxResolveFromDocumentBefore() {
         let ctx = LeftContextSource.resolveSandbox(
             sessionBuffer: "報告書",
-            documentBefore: "今日は"
+            documentBefore: "今日は報告書"
         )
-        XCTAssertEqual(ctx.combined, "報告書今日は")
-        XCTAssertEqual(ctx.imkBefore, "今日は")
+        XCTAssertEqual(ctx.combined, "今日は報告書")
+        XCTAssertEqual(ctx.imkBefore, "今日は報告書")
     }
 
     func testSandboxOverrideBypassesResolver() {

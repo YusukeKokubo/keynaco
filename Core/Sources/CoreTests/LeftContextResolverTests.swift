@@ -27,34 +27,23 @@ final class LeftContextResolverTests: XCTestCase {
         XCTAssertEqual(combine(sessionBuffer: "セッション", imkBefore: ""), "セッション")
     }
 
-    func testCombinedSessionAndBefore() {
-        XCTAssertEqual(combine(sessionBuffer: "報告書", imkBefore: "今日は"), "報告書今日は")
+    /// IMK の before はカーソル左の本文で、このセッションで確定した文字も含む。足すと同じ文が 2 回並ぶ
+    /// （本番ログで「は使う機会がないのでは使う機会がないので」のように半数以上の fetch で起きていた）。
+    func testBeforeAlreadyContainingSessionTextIsNotDoubled() {
+        XCTAssertEqual(
+            combine(sessionBuffer: "は使う機会がないので", imkBefore: "Caps Lockは使う機会がないので"),
+            "Caps Lockは使う機会がないので"
+        )
+    }
+
+    func testBeforeWinsOverSessionBuffer() {
+        XCTAssertEqual(combine(sessionBuffer: "報告書", imkBefore: "今日は報告書"), "今日は報告書")
     }
 
     func testBeforeTruncatedToMaxBeforeLength() {
         let longBefore = String(repeating: "あ", count: 350)
-        let result = combine(imkBefore: longBefore)
-        XCTAssertEqual(result.count, LeftContextSource.maxBeforeLength)
+        let result = combine(sessionBuffer: "セッション", imkBefore: longBefore)
         XCTAssertEqual(result, String(longBefore.suffix(LeftContextSource.maxBeforeLength)))
-    }
-
-    func testCombinedTruncatedWhenSessionPlusBeforeExceedsMax() {
-        let session = String(repeating: "あ", count: 100)
-        let longBefore = String(repeating: "い", count: 350)
-        let result = combine(sessionBuffer: session, imkBefore: longBefore)
-        XCTAssertTrue(result.hasPrefix(session))
-        let beforePart = String(longBefore.suffix(LeftContextSource.maxBeforeLength))
-        let maxBefore = LeftContextSource.maxCombinedLength - session.count
-        let expectedBefore = String(beforePart.suffix(maxBefore))
-        XCTAssertEqual(result, session + expectedBefore)
-    }
-
-    func testCombinedTotalCappedAtMaxCombinedLength() {
-        let session = String(repeating: "あ", count: 150)
-        let before = String(repeating: "い", count: 300)
-        let result = combine(sessionBuffer: session, imkBefore: before)
-        XCTAssertTrue(result.hasPrefix(session))
-        XCTAssertEqual(result.count, LeftContextSource.maxCombinedLength)
     }
 
     func testCursorUnavailableReturnsSessionOnly() {
