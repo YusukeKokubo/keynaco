@@ -33,8 +33,7 @@ private final class MockAzooKeyRichPrefetch: AzooKeyConverting, @unchecked Senda
     func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         let key = cacheKey(hiragana: hiragana, leftSideContext: leftSideContext, richCandidates: richCandidates)
         if cache[key] != nil { return cache[key]! }

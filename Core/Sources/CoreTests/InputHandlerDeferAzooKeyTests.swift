@@ -167,8 +167,7 @@ private final class CachePeekStub: BaseAzooKeyStub, @unchecked Sendable {
     override func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         let key = cacheKey(hiragana: hiragana, leftSideContext: leftSideContext, richCandidates: richCandidates)
         if let hit = cache[key] { return hit }
@@ -217,8 +216,7 @@ private final class RichCapturingStub: BaseAzooKeyStub, @unchecked Sendable {
     override func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         lastRichCandidates = richCandidates
         return lines.map { AzooKeyCandidate.text($0) }
@@ -237,8 +235,7 @@ private final class CountingAzooKeyStub: BaseAzooKeyStub, @unchecked Sendable {
     override func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         requestCount += 1
         return lines.map { AzooKeyCandidate.text($0) }

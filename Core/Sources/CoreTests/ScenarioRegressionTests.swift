@@ -12,10 +12,9 @@ private final class ScenarioS01KanjiMockConverter: BaseAzooKeyStub {
     override func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
-        _ = (leftSideContext, richCandidates, options)
+        _ = (leftSideContext, richCandidates)
         return hiragana == "かんじ" ? [.text("漢字")] : [.text("□")]
     }
 }
@@ -26,10 +25,9 @@ private final class NanodeFunctionalWordStub: BaseAzooKeyStub {
     override func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
-        _ = (leftSideContext, richCandidates, options)
+        _ = (leftSideContext, richCandidates)
         return hiragana == "なので" ? [.text("ナノデ")] : []
     }
 }

@@ -138,8 +138,7 @@ private final class LinesStub: BaseAzooKeyStub, @unchecked Sendable {
     override func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         lines.map { AzooKeyCandidate.text($0) }
     }

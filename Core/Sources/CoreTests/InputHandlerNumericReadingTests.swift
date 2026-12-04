@@ -10,8 +10,7 @@ final class InputHandlerNumericReadingTests: XCTestCase {
         override func requestCandidates(
             hiragana: String,
             leftSideContext: String?,
-            richCandidates: Bool,
-            options: AzooKeyFetchOptions
+            richCandidates: Bool
         ) -> [AzooKeyCandidate] {
             lastHiragana = hiragana
             return []

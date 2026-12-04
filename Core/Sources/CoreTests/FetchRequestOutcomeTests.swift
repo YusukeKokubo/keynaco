@@ -10,8 +10,7 @@ final class FetchRequestOutcomeTests: XCTestCase {
         let outcome = await converter.requestCandidatesWhileTyping(
             generation: 1,
             hiragana: "かんじ",
-            leftSideContext: nil,
-            options: .default
+            leftSideContext: nil
         )
         XCTAssertEqual(outcome, .abortedBeforeFetch)
     }

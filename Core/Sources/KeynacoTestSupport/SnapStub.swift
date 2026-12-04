@@ -17,8 +17,7 @@ final class SnapStub: BaseAzooKeyStub, @unchecked Sendable {
     override func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         candidates
     }

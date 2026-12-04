@@ -5,13 +5,12 @@ public protocol AzooKeyConverting: AnyObject, Sendable {
     var latencyStats: TypingLatencyStats { get }
     /// fetch ごとの詳細ログ（`AzooKeyConverter` のみ実書き込み。スタブは no-op）。
     var fetchLogger: FetchLogger { get }
-    func requestCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool, options: AzooKeyFetchOptions) -> [AzooKeyCandidate]
+    func requestCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool) -> [AzooKeyCandidate]
     /// whileTyping 非同期経路用。世代不一致なら fetch 前後で打ち切る。
     func requestCandidatesWhileTyping(
         generation: Int,
         hiragana: String,
-        leftSideContext: String?,
-        options: AzooKeyFetchOptions
+        leftSideContext: String?
     ) async -> FetchRequestOutcome
     /// `AzooKeyAsyncScheduler.settleKeyDown` が世代を進めるたびに呼ぶ live generation の正本。
     func setLiveGeneration(_ generation: Int)
@@ -33,14 +32,12 @@ extension AzooKeyConverting {
     func requestCandidatesWhileTyping(
         generation: Int,
         hiragana: String,
-        leftSideContext: String?,
-        options: AzooKeyFetchOptions
+        leftSideContext: String?
     ) async -> FetchRequestOutcome {
         let candidates = requestCandidates(
             hiragana: hiragana,
             leftSideContext: leftSideContext,
-            richCandidates: true,
-            options: options
+            richCandidates: true
         )
         return .success(candidates)
     }
@@ -48,15 +45,11 @@ extension AzooKeyConverting {
     func setLiveGeneration(_ generation: Int) { _ = generation }
 
     func requestCandidates(hiragana: String) -> [AzooKeyCandidate] {
-        requestCandidates(hiragana: hiragana, leftSideContext: nil, richCandidates: false, options: .default)
+        requestCandidates(hiragana: hiragana, leftSideContext: nil, richCandidates: false)
     }
 
     func requestCandidates(hiragana: String, leftSideContext: String?) -> [AzooKeyCandidate] {
-        requestCandidates(hiragana: hiragana, leftSideContext: leftSideContext, richCandidates: false, options: .default)
-    }
-
-    func requestCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool) -> [AzooKeyCandidate] {
-        requestCandidates(hiragana: hiragana, leftSideContext: leftSideContext, richCandidates: richCandidates, options: .default)
+        requestCandidates(hiragana: hiragana, leftSideContext: leftSideContext, richCandidates: false)
     }
 
     func peekCachedCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool) -> AzooKeyCachePeek? {

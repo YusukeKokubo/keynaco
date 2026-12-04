@@ -105,8 +105,7 @@ public final class AzooKeyAsyncScheduler {
         _ = converter.requestCandidates(
             hiragana: engineReading,
             leftSideContext: leftSideContext,
-            richCandidates: true,
-            options: .default
+            richCandidates: true
         )
     }
 
@@ -118,8 +117,6 @@ public final class AzooKeyAsyncScheduler {
         debounceNanoseconds: UInt64 = AzooKeyDebouncePolicy.defaultNanoseconds,
         onComplete: @escaping @MainActor ([AzooKeyCandidate]) -> Void
     ) {
-        let isPaused = (lastInterKeyIntervalMs ?? 0) >= 160
-        let inferenceLimit: Int? = isPaused ? nil : AzooKeyConverter.whileTypingInferenceLimit
         scheduleToken += 1
         let token = scheduleToken
         pendingReading = reading
@@ -137,12 +134,10 @@ public final class AzooKeyAsyncScheduler {
 
             let capturedReading = InputHandler.azooKeyReading(for: reading)
             let capturedContext = leftSideContext
-            let fetchOptions = AzooKeyFetchOptions(zenzaiInferenceLimit: inferenceLimit)
             let outcome = await converter.requestCandidatesWhileTyping(
                 generation: generation,
                 hiragana: capturedReading,
-                leftSideContext: capturedContext,
-                options: fetchOptions
+                leftSideContext: capturedContext
             )
 
             guard !Task.isCancelled else {

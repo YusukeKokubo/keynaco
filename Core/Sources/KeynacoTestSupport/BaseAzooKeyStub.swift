@@ -13,10 +13,9 @@ class BaseAzooKeyStub: AzooKeyConverting, @unchecked Sendable {
     func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
-        _ = (hiragana, leftSideContext, richCandidates, options)
+        _ = (hiragana, leftSideContext, richCandidates)
         return []
     }
 

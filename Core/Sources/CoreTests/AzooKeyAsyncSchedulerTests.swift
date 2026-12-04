@@ -183,8 +183,7 @@ private final class RichFlagStub: AzooKeyConverting, @unchecked Sendable {
     func requestCandidatesWhileTyping(
         generation: Int,
         hiragana: String,
-        leftSideContext: String?,
-        options: AzooKeyFetchOptions
+        leftSideContext: String?
     ) async -> FetchRequestOutcome {
         guard generation == liveGeneration else { return .abortedBeforeFetch }
         requestCount += 1
@@ -195,8 +194,7 @@ private final class RichFlagStub: AzooKeyConverting, @unchecked Sendable {
     func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         requestCount += 1
         lastRichCandidates = richCandidates

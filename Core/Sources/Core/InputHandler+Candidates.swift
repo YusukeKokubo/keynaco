@@ -198,8 +198,7 @@ extension InputHandler {
         return azooKeyConverter.requestCandidates(
             hiragana: engineReading,
             leftSideContext: leftContext.azooKeyValue,
-            richCandidates: richCandidates,
-            options: .default
+            richCandidates: richCandidates
         )
     }
 

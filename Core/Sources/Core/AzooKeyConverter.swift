@@ -40,8 +40,6 @@ public final class AzooKeyConverter: @unchecked Sendable {
     private var candidateCache: [String: [Candidate]] = [:]
     private var candidateCacheKeys: [String] = []
     let candidateCacheLimit = 200
-    /// whileTyping 非 pause 時の Zenzai `inferenceLimit`（PLAN260704b A2）。pause / explicit は既定 5。
-    public static let whileTypingInferenceLimit = 2
     private let baseOptions: ConvertRequestOptions
     let memoryURL: URL
     private let zenzaiEnabled: Bool
@@ -244,20 +242,10 @@ public final class AzooKeyConverter: @unchecked Sendable {
         latencyStats.recordCachePeek(kind, readingLength: hiragana.count)
     }
 
-    public func requestCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool = false) -> [AzooKeyCandidate] {
-        requestCandidates(
-            hiragana: hiragana,
-            leftSideContext: leftSideContext,
-            richCandidates: richCandidates,
-            options: .default
-        )
-    }
-
     public func requestCandidatesWhileTyping(
         generation: Int,
         hiragana: String,
-        leftSideContext: String?,
-        options: AzooKeyFetchOptions
+        leftSideContext: String?
     ) async -> FetchRequestOutcome {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async { [self] in
@@ -265,8 +253,7 @@ public final class AzooKeyConverter: @unchecked Sendable {
                     generation: generation,
                     hiragana: hiragana,
                     leftSideContext: leftSideContext,
-                    richCandidates: true,
-                    options: options
+                    richCandidates: true
                 ))
             }
         }
@@ -275,8 +262,7 @@ public final class AzooKeyConverter: @unchecked Sendable {
     public func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         let key = Self.cacheKey(segment: hiragana, leftSideContext: leftSideContext, richCandidates: richCandidates)
         let inputLength = hiragana.count
@@ -287,7 +273,6 @@ public final class AzooKeyConverter: @unchecked Sendable {
             hiragana: hiragana,
             leftSideContext: leftSideContext,
             richCandidates: richCandidates,
-            options: options,
             cacheKey: key,
             inputLength: inputLength
         ) ?? []
@@ -297,8 +282,7 @@ public final class AzooKeyConverter: @unchecked Sendable {
         generation: Int,
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> FetchRequestOutcome {
         guard generation == currentLiveGeneration() else { return .abortedBeforeFetch }
         let key = Self.cacheKey(segment: hiragana, leftSideContext: leftSideContext, richCandidates: richCandidates)
@@ -312,7 +296,6 @@ public final class AzooKeyConverter: @unchecked Sendable {
             hiragana: hiragana,
             leftSideContext: leftSideContext,
             richCandidates: richCandidates,
-            options: options,
             cacheKey: key,
             inputLength: inputLength,
             isStale: { generation != self.currentLiveGeneration() }
@@ -325,7 +308,6 @@ public final class AzooKeyConverter: @unchecked Sendable {
         hiragana: String,
         leftSideContext: String?,
         richCandidates: Bool,
-        options: AzooKeyFetchOptions,
         cacheKey key: String,
         inputLength: Int,
         isStale: () -> Bool = { false }
@@ -334,8 +316,7 @@ public final class AzooKeyConverter: @unchecked Sendable {
         text.insertAtCursorPosition(hiragana, inputStyle: .direct)
         let convertOptions = makeOptions(
             leftSideContext: leftSideContext,
-            richCandidates: richCandidates,
-            inferenceLimit: options.zenzaiInferenceLimit
+            richCandidates: richCandidates
         )
         let lockRequestedAt = CFAbsoluteTimeGetCurrent()
         return locked.withLock { c -> [AzooKeyCandidate]? in
@@ -381,15 +362,13 @@ public final class AzooKeyConverter: @unchecked Sendable {
 
     private func makeOptions(
         leftSideContext: String?,
-        richCandidates: Bool = false,
-        inferenceLimit: Int? = nil
+        richCandidates: Bool = false
     ) -> ConvertRequestOptions {
         var opts = baseOptions
         guard zenzaiEnabled, let modelURL = zenzaiModelURL else { return opts }
-        let limit = inferenceLimit ?? zenzaiInferenceLimit
         opts.zenzaiMode = .on(
             weight: modelURL,
-            inferenceLimit: limit,
+            inferenceLimit: zenzaiInferenceLimit,
             requestRichCandidates: richCandidates,
             personalizationMode: nil,
             versionDependentMode: .v3(

@@ -19,8 +19,7 @@ final class MockAzooKeyConverter: AzooKeyConverting, @unchecked Sendable {
     func requestCandidates(
         hiragana: String,
         leftSideContext: String?,
-        richCandidates: Bool,
-        options: AzooKeyFetchOptions
+        richCandidates: Bool
     ) -> [AzooKeyCandidate] {
         lastLeftContext = leftSideContext
         let key = cacheKey(hiragana: hiragana, leftSideContext: leftSideContext, richCandidates: richCandidates)
