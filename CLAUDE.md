@@ -78,7 +78,7 @@ xcodebuild build -scheme keynaco -destination "platform=macOS" \
 
 ### 候補表示（`CandidateScoreBuilder` + flatten）
 
-`CandidateScoreBuilder.build` が履歴・ユーザー辞書・AzooKey・数値/日時・ひらがな bonus を単一スコア列に統合し、`CandidateScoredLayout` がスコア降順で flatten する。行ごとの `ScoredCandidate.Source`（`candidateSources`）がセクション判定と Shift+Delete の正本。
+`CandidateScoreBuilder.build` が履歴・ユーザー辞書・AzooKey・数値/日時・ひらがな bonus を単一スコア列に統合し、`CandidateScoredLayout` がスコア降順で flatten する。行ごとの `ScoredCandidate.Source`（`CandidateRow.source`）がセクション判定と Shift+Delete の正本。
 
 | source 種別 | 行セクション | Shift+Delete |
 |-------------|-------------|-------------|
@@ -118,7 +118,7 @@ Instruments は IME では実用的でない（UI にフォーカスが奪われ
 
 - **keyDown の経路は `InputEngine.keyDown` だけ**: 本番・sandbox・benchmark とも `InputEngine` を通す。ホストごとの差は `InputEngine.Environment`（左文脈・IMK surrounding・候補ウィンドウ描画）に閉じ込め、keyDown の前後処理や非同期候補の適用をホスト側に書き足さない（PLAN260704 で前段だけ共有した結果、3 経路がずれた）。
 - **Shift+英字（日本語モード、組成前）**: 英字単語モードを開始（`GitHub` 等の混在ケース用）。`InputHandlerAsciiTests.swift` 参照。
-- **英数キー（keyCode 102）**: 組成中なら確定してASCIIモードへ。`ignoreNextModeSwitch` は **`activateServer` 直後に IMK が echo する英数/かなを 1 回無視**（入力ソース切替キーの余韻。英数押下の二重送信ではない）
+- **英数キー（keyCode 102）**: 組成中なら確定（明示選択した変換はそのまま、それ以外は読み）、括弧モードなら選択中の括弧を確定して ASCII モードへ。`ignoreNextModeSwitch` は **`activateServer` 直後に IMK が echo する英数/かなを 1 回無視**（入力ソース切替キーの余韻。英数押下の二重送信ではない）
 - **`baseCharacters` vs `characters`**: Shift押下時、`characters`はシフト文字（`>`）、`baseCharacters`は素文字（`.`）。Shift+`,`/`.` は `characters` が `<`/`>` となり Bracket モード（`＜`/`＞` 候補）に入る
 - **z シーケンス**: `z` + 記号/矢印キーで特殊文字を挿入（`zCharMap` / `zArrowMap` 定義）。`InputHandlerZSequenceTests.swift` 参照。
 - **Bracket モード（`?` / `(` / `[` / `{` / `「` / `,` / `.` 等）**: 組成なし・ASCII モードでない状態でトリガー。`bracketOptions` マップで対応文字ペアを定義。US キーボードの `?` は `Shift+/`（`baseCharacters="/"`）なのでキーボード判定が必要（`InputHandler+Candidates.swift` 参照）。
@@ -152,7 +152,7 @@ InputMethodKit は ObjC ランタイムでクラスを探す。Swift の `IMKInp
 
 ### Caps Lock は flagsChanged で受ける（実装済み）
 
-`inputText` では `.flagsChanged` を受け取れないため、`handle(event:client:)` で処理する。実装は `LED ON = 英字モード / LED OFF = 日本語モード` の対応で、`handler.isAsciiMode` を設定した後 `false` を返してイベントを消費しない（`InputController.handle` の冒頭）。
+`inputText` では `.flagsChanged` を受け取れないため、`handle(event:client:)` で処理する。`LED ON = 英字モード / LED OFF = 日本語モード` の対応で、英数/かなキーとして `InputEngine.keyDown` に流し、英字モードに入る前の確定（組成・括弧候補）を英数キーと共有する。物理キーなので `activateServer` 直後の echo 抑制は先に下ろす。`false` を返してイベントは消費しない（`InputController.handle` の冒頭）。
 
 ## 不採用の機能
 

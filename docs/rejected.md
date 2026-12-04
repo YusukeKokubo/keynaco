@@ -313,11 +313,11 @@ konnyaku →  k+o=こ  /  n+n=ん  /  y+a=や  /  k+u=く  →  こんやく  �
 
 - **利用場面がない**: 日報・振り返りを Settings から生成するワークフローを日常的に使わず、タブが dead code になっていた
 - **IME のコア価値とずれる**: 入力支援（履歴・Zenzai・候補）が主役であり、生成物の閲覧・編集 UI を IME 設定に持つ必然性が薄い
-- **データ基盤は別途保持**: `daily_log` への記録（`InputHandler.diaryBuffer` → `recordDailyLog`）は personalization 用コーパスとして継続。削除したのは生成 UI と `DiaryGenerator` のみ
+- **データ基盤も後に削除（2026-12-04）**: `daily_log` への記録（`InputHandler.diaryBuffer` → `recordDailyLog`）は personalization 用コーパスとして残していたが、読む側が無いまま溜まるだけだったため、ゼロベース見直しで記録処理ごと削除した（DB schema v7 で `daily_log` を DROP）
 
-**削除した周辺**: `DiaryViewController.swift` / `DiaryGenerator.swift`、`DatabaseManager.saveDiary` / `fetchDiary` / `fetchDiaryDates`。既存 DB の `diary` テーブルはスキーマ上残るが未使用。
+**削除した周辺**: `DiaryViewController.swift` / `DiaryGenerator.swift`、`DatabaseManager.saveDiary` / `fetchDiary` / `fetchDiaryDates`。`diary` テーブルは現行の DB に無い。
 
-**再検討するなら**: `daily_log` が数万字規模に育った後、日記生成ではなく personalization（[G-2](#g-2-tunerax-スクレイピング型-personalization-基盤の追加2026-05-29) 参照）の方が優先。日記 UI を復活させるなら独立アプリ or ショートカット連携の方が適切。
+**再検討するなら**: 確定テキストの蓄積（`daily_log` 相当）を作り直すところから。用途は日記生成ではなく personalization（[G-2](#g-2-tunerax-スクレイピング型-personalization-基盤の追加2026-05-29) 参照）の方が優先。日記 UI を復活させるなら独立アプリ or ショートカット連携の方が適切。
 
 > 関連: [PLAN260527](../plans/PLAN260527-ai-diary-generation.md)、[apple-intelligence.md](./apple-intelligence.md)
 

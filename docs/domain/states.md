@@ -89,9 +89,8 @@ flowchart LR
 | 確定テキスト | `CompositionState.finalizedText` | Enter 確定時に送出するテキスト。pending "n" は "ん" に強制変換 |
 | ひらがな部分 | `CompositionState.composedHiragana` | ローマ字変換済み部分。AzooKey へ渡す読みはこちら |
 | 未確定ローマ字 | `CompositionState.pendingRomaji` | まだひらがなに変換されていないローマ字（例: `k`・`sh` 途中） |
-| 確定経路 | `CommitTrigger` | 確定の起因（`.enter`・`.rightArrow`・`.modeSwitch`・`.deactivate`）。`commitComposition` の呼び出し側が明示する |
 | 候補フェーズ | `CandidatePanelInteraction` | `isVisible × isExplicitlySelected` から導出される3状態（`.hidden` / `.passive` / `.explicit`）。パネルの表示有無と操作種別を一元化する |
-| 行セクション | `CandidateRowSection` | 候補行の UI 区分（`.fixed` / `.history` / `.dictionary`）。`ScoredCandidate.Source`（`candidateSources`）から導出。Shift+Delete 可否と区切り線描画の基準 |
+| 行セクション | `CandidateRowSection` | 候補行の UI 区分（`.fixed` / `.history` / `.dictionary`）。`ScoredCandidate.Source`（`CandidateRow.source`）から導出。Shift+Delete 可否と区切り線描画の基準 |
 | 構築トリガー | `CandidateListTrigger` | `buildCandidateList(for:azooKey:)` の呼び出し起因（`.whileTyping` / `.explicit`）。候補フェーズとは別概念 |
 | キー分岐モード | `KeyDispatchMode` | `KeyDispatch.route` の分岐用。`.passive` / `.explicit` はどちらも `.candidatePanel` |
 | 候補先行表示 | `AzooKeyCachePeek` | AzooKey の非同期変換結果が届く前に、直前のキャッシュ（完全一致 or 短い読みの prefix）を暫定候補として即時表示する仕組み。完全一致ヒット時は非同期リクエストを省略する |
@@ -111,7 +110,7 @@ flowchart LR
 
 ## 候補リストのセクション構造
 
-候補列は `CandidateScoreBuilder` のスコア降順で flatten される。各行の `ScoredCandidate.Source`（`candidateSources`）が正本。
+候補列は `CandidateScoreBuilder` のスコア降順で flatten される。各行の `ScoredCandidate.Source`（`CandidateRow.source`）が正本。
 
 | 行セクション | 判定（`CandidateRowMetadata.section(for:)`） | Shift+Delete |
 |-------------|---------------------------------------------|-------------|
