@@ -16,6 +16,7 @@ keynaco の `~/Library/Application Support/keynaco/` には 3 種類のログが
 | `divergence_log.jsonl` | Zenzai Z1 がズレたフラグ | **UX 損失とは限らない**。`rescued_by` が非 null なら履歴/辞書が救った成功ケース |
 
 **手順**:
+0. まず「ありえん値」の点検: `python3 .claude/skills/keynaco-latency-profiler/scripts/sanity_check.py --since 7d`（左文脈の 2 回並び・学習停止・起動時クラッシュ）。✗ が出たら速度分析より先にそれを直す。どれも数字の集計では見えず、長く気づかれなかった不具合
 1. `input_log.jsonl` で `bs_count >= 2` / `scroll_count > 0` / `composition_ms > 3000` を抽出 → 真の pain ケース一覧
 2. `latency_log.jsonl` を本スキルのスクリプトで集計 → 速度ボトルネックの位置
 3. `divergence_log.jsonl` を見るとき、`rescued_by` が入っとるエントリは UX 損失ではない（履歴/辞書が機能した証拠）。`rescued_by=null`（= `was_explicit=true`）だけが真の Zenzai 改善余地
