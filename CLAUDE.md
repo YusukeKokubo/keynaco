@@ -102,6 +102,7 @@ Instruments は IME では実用的でない（UI にフォーカスが奪われ
 - `InputHandler`（純粋 Swift struct）+ `MockTextClient` でユニットテストする
 - `ScenarioRegressionTests.swift`: 具体的な入力シーケンス×期待出力のリグレッションテスト（worked example の正本）
 - **E2E 動作確認**: 状態（Bracket モード等）に依存する機能変更後は `/keynaco-ime-sandbox` スキルで実機相当の検証を行う（keyDown → 非同期到着の順序は `InputEngineTests` でスタブ converter 越しに書ける。sandbox は実辞書・Zenzai 込みの確認用）。sandbox で通常文字を送るには `{"type_string": "k"}` を使う（`{"key": "k"}` は特殊キーのみ有効）
+- **キー・モードを足したら `EnterCommitsShownTextTests.Key` にも足す**: 長さ 4 までの全打鍵列で「Enter で確定するのは見えとるもの」と「入力欄の marked が状態とずれとらん」を確かめとる。一覧に無いキーは総当たりに入らん
 - **prefix focus / 履歴シードの sandbox**: `type_string` → `wait_azoo_key` → `state` で `selectedText` を見る（`seed_history` は `pos`/`lcid` 無し。final を `wait_azoo_key` だけにしない）
 
 ## ローマ字分解（エージェント向け）
