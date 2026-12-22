@@ -332,7 +332,7 @@ public struct InputHandler {
             composingText: state.composingText,
             selectedCandidate: session.selectedText
         )
-        let selection = NSRange(location: text.count, length: 0)
+        let selection = NSRange(location: text.utf16.count, length: 0)
         if text == lastSyncedMarkedText, selection == lastSyncedMarkedSelection {
             return
         }

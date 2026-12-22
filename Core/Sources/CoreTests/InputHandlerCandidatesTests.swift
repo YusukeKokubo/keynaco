@@ -9,6 +9,21 @@ import XCTest
 
 final class InputHandlerCandidatesTests: InputHandlerTestCase {
 
+    // MARK: - marked text のカーソル位置
+
+    /// `NSRange` は UTF-16 単位なので、サロゲートペアを含む候補でもカーソルは末尾に来る。
+    func testMarkedTextCaretIsAtEndForSurrogatePairCandidates() {
+        for text in ["𠮷野家", "寿司🍣", "👨‍👩‍👧"] {
+            setUp()
+            typeRomaji("yosinoya")
+            arrangePanel(selectedRow: 0, selectedText: text, explicit: true)
+            handler.syncMarkedText(client: client)
+
+            assertMarkedText(text)
+            XCTAssertEqual(client.lastMarkedSelectionRange, NSRange(location: text.utf16.count, length: 0), text)
+        }
+    }
+
     // MARK: - スペースで候補表示
     // See: docs/domain/states.md#候補選択中
 

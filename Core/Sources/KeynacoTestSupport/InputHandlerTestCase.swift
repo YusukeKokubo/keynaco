@@ -9,11 +9,13 @@ final class MockTextClient: TextInputClient {
     private(set) var setMarkedTextCallCount = 0
     var mockedSelectedRange: NSRange = .init(location: 0, length: 0)
     private(set) var lastReplacementRange: NSRange? = nil
+    private(set) var lastMarkedSelectionRange: NSRange? = nil
 
     func insertText(_ text: String) { inserted.append(text); markedText = "" }
     func setMarkedText(_ text: String, selectionRange: NSRange) {
         setMarkedTextCallCount += 1
         markedText = text
+        lastMarkedSelectionRange = selectionRange
     }
     func selectedRange() -> NSRange { mockedSelectedRange }
     func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange) {
