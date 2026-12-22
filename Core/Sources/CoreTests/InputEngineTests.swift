@@ -50,6 +50,10 @@ final class InputEngineTests: XCTestCase {
         )
     }
 
+    private func historyCount(_ engine: InputEngine, reading: String, output: String) -> Int? {
+        engine.handler.db.fetchAllHistory().first { $0.input == reading && $0.output == output }?.count
+    }
+
     func testDeferredFetchArrivesAsPassiveCandidates() async {
         let engine = makeEngine()
         type(engine, "kanzi")
@@ -113,6 +117,45 @@ final class InputEngineTests: XCTestCase {
         XCTAssertEqual(logs?.sessionRecord?.committed, "あい")
         XCTAssertFalse(engine.handler.state.isComposing)
         XCTAssertNil(engine.handler.effects.sessionRecord)
+    }
+
+    /// 確定 → 別の欄へ移動 → 戻って最初の Backspace は、確定の取り消しではないので学習回数を減らさない。
+    func testBackspaceAfterReactivationDoesNotPenalizePreviousCommit() {
+        let engine = makeEngine()
+        type(engine, "ai")
+        _ = press(engine, KeyCode.enter)
+        XCTAssertEqual(historyCount(engine, reading: "あい", output: "あい"), 1)
+
+        _ = engine.commitForDeactivation(client: client)
+        engine.activate()
+        let result = press(engine, KeyCode.backspace)
+
+        XCTAssertFalse(result.effects.penalized)
+        XCTAssertEqual(historyCount(engine, reading: "あい", output: "あい"), 1)
+    }
+
+    /// 組成中のままフォーカスが移り、`commitForDeactivation` が確定した語も同じ。
+    func testBackspaceAfterReactivationDoesNotPenalizeDeactivationCommit() {
+        let engine = makeEngine()
+        type(engine, "ai")
+        _ = engine.commitForDeactivation(client: client)
+        XCTAssertEqual(historyCount(engine, reading: "あい", output: "あい"), 1)
+
+        engine.activate()
+        let result = press(engine, KeyCode.backspace)
+
+        XCTAssertFalse(result.effects.penalized)
+        XCTAssertEqual(historyCount(engine, reading: "あい", output: "あい"), 1)
+    }
+
+    func testBackspaceRightAfterCommitStillPenalizes() {
+        let engine = makeEngine()
+        type(engine, "ai")
+        _ = press(engine, KeyCode.enter)
+        let result = press(engine, KeyCode.backspace)
+
+        XCTAssertTrue(result.effects.penalized)
+        XCTAssertNil(historyCount(engine, reading: "あい", output: "あい"))
     }
 
     func testDeleteCandidateRemovesHistoryAndRow() {

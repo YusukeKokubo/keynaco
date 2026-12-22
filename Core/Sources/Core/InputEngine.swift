@@ -117,6 +117,7 @@ public final class InputEngine {
         handler.state = CompositionState()
         handler.invalidateMarkedTextSyncCache()
         handler.committedHistory = []
+        handler.lastConfirmedContext = nil
         handler.sessionTextBuffer = ""
         handler.leftContextIMKCache = .empty
         handler.leftContext = .empty
