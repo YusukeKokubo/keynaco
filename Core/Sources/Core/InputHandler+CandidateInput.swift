@@ -45,7 +45,9 @@ extension InputHandler {
         case KeyCode.upArrow:
             return (true, .selectPrev)
         case KeyCode.enter:
-            return (true, doConfirmSelection(candidate: candidate, client: client))
+            guard state.isComposing else { return (true, .none) }
+            doConfirmSelection(candidate: candidate, client: client)
+            return (true, continuationActionAfterCommit())
         case KeyCode.escape:
             return doEscape(client: client)
         case KeyCode.rightArrow:

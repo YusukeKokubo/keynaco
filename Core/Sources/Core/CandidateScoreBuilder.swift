@@ -40,6 +40,8 @@ enum CandidateScoreBuilder {
         /// 「Space = 今の入力での変換を期待」という user の意思表示に合わせる。
         /// `.whileTyping`（autoShow）は単語補完 UX のため現状維持。
         let trigger: CandidateListTrigger
+        /// 直前に確定した語の続きのうち、`reading` に合うもの。
+        var continuations: [Continuation] = []
     }
 
     static func azooKeyScore(rank: Int) -> Double {
@@ -161,6 +163,16 @@ enum CandidateScoreBuilder {
             ))
         }
 
+        for continuation in input.continuations {
+            let isExact = continuation.reading == input.reading
+            // Space では「今の読みでの変換」を優先するので、同じ表記の行があればそちらを残す。
+            if input.trigger == .explicit, !isExact, byText[continuation.text] != nil { continue }
+            if byText[continuation.text] == nil { insertionOrder.append(continuation.text) }
+            byText[continuation.text] = ScoredCandidate(
+                text: continuation.text, score: continuation.score, source: .continuation(isExact: isExact)
+            )
+        }
+
         let azooKeyRankByText: [String: Int]? = input.azooKeyApiOrder.isEmpty
             ? nil
             : Dictionary(
@@ -168,11 +180,15 @@ enum CandidateScoreBuilder {
                 uniquingKeysWith: { first, _ in first }
             )
         let demotePrefixExtended = input.trigger == .explicit
+        // 助詞とひらがな優先の読みでは、続きより読みそのものを上に置く（「東京」+「と」+Enter を「都庁」にしない）。
+        let readingAboveContinuations = !input.continuations.isEmpty && input.hiraganaBonus != nil
+            ? input.reading : nil
         let sorted = insertionOrder.compactMap { byText[$0] }.sorted { lhs, rhs in
             compare(
                 lhs, rhs,
                 azooKeyRankByText: azooKeyRankByText,
-                demotePrefixExtended: demotePrefixExtended
+                demotePrefixExtended: demotePrefixExtended,
+                readingAboveContinuations: readingAboveContinuations
             )
         }
         return sorted
@@ -220,7 +236,7 @@ enum CandidateScoreBuilder {
     static func isPrefixExtendedSource(_ source: ScoredCandidate.Source) -> Bool {
         switch source {
         case .historyPrefix: return true
-        case .userDict(let isExact): return !isExact
+        case .userDict(let isExact), .continuation(let isExact): return !isExact
         default: return false
         }
     }
@@ -235,20 +251,32 @@ enum CandidateScoreBuilder {
         case .hiraganaBuiltin: return 5
         case .number: return 6
         case .dateTime: return 7
+        case .continuation: return 8
         }
+    }
+
+    /// スコアより先に比べる並び。続きは他のどの候補よりも上（`readingAbove` の行だけがその上）。
+    private static func continuationOrder(_ candidate: ScoredCandidate, readingAbove: String?) -> Int {
+        if candidate.text == readingAbove { return 0 }
+        if case .continuation = candidate.source { return 1 }
+        return 2
     }
 
     private static func compare(
         _ lhs: ScoredCandidate,
         _ rhs: ScoredCandidate,
         azooKeyRankByText: [String: Int]?,
-        demotePrefixExtended: Bool
+        demotePrefixExtended: Bool,
+        readingAboveContinuations: String?
     ) -> Bool {
         if demotePrefixExtended {
             let lExt = isPrefixExtendedSource(lhs.source)
             let rExt = isPrefixExtendedSource(rhs.source)
             if lExt != rExt { return !lExt }
         }
+        let lo = continuationOrder(lhs, readingAbove: readingAboveContinuations)
+        let ro = continuationOrder(rhs, readingAbove: readingAboveContinuations)
+        if lo != ro { return lo < ro }
         if lhs.score != rhs.score { return lhs.score > rhs.score }
         let lp = sourceSortKey(lhs.source)
         let rp = sourceSortKey(rhs.source)

@@ -79,6 +79,7 @@ public enum CandidateRowMetadata {
         case .hiraganaBuiltin: return "hiraganaBuiltin"
         case .number: return "number"
         case .dateTime: return "dateTime"
+        case .continuation(let exact): return exact ? "continuationExact" : "continuationPrefix"
         }
     }
 

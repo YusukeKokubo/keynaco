@@ -109,6 +109,9 @@ public struct InputHandler {
     /// peek で集めたローカルソースを同読みの inject まで再利用する（PLAN260718）。確定で消す。
     var localSourcesCache: (reading: String, sources: CandidateListSources)?
 
+    /// 直前に確定した語の続き。組成なしのキーを挟むか、次の確定・Escape で空になる。
+    public internal(set) var continuations: [Continuation] = []
+
     public init(db: DatabaseManager = .shared, azooKeyConverter: (any AzooKeyConverting)? = nil) {
         self.db = db
         self.azooKeyConverter = azooKeyConverter ?? AzooKeyConverter()
@@ -126,30 +129,43 @@ public struct InputHandler {
         // commitText が lastCommittedReading を更新するため先に退避する
         let prevReadingForReTyped = lastCommittedReading
         let committedText: String
+        var nextContinuations: [Continuation] = []
         if candidate.isVisible, let selected = candidate.selectedText {
             // 数字・日時は読みから毎回作る候補なので学習しない。行の source は dedup で履歴や AzooKey に
             // 上書きされうるので作り直し照合もする。作り直しは表示後に分が変わると外れるので source も見る。
             let source = candidate.rows.indices.contains(candidate.selectedRow) ? candidate.rows[candidate.selectedRow].source : nil
-            let isGenerated = source == .number || source == .dateTime
-                || Self.generateDateTimeCandidates(for: normalizedInput).contains(selected)
-                || Self.generateNumberCandidates(for: normalizedInput).contains(selected)
-            if !isGenerated && !Self.isPunctuation(selected) {
-                let reading = resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: selected)
-                db.recordPrefixes(
-                    reading: reading,
-                    output: selected,
-                    trimTrailingParticle: candidate.selectedShouldTrimTrailingJoshi
-                )
+            if case .continuation(let isExact) = source, let continuation = continuation(text: selected) {
+                // 読みを最後まで打ったときだけ、続きの部分も単独の語として学習する。
+                if isExact { db.recordPrefixes(reading: continuation.reading, output: selected) }
+                commitContinuation(continuation, client: client)
+            } else {
+                let isGenerated = source == .number || source == .dateTime
+                    || Self.generateDateTimeCandidates(for: normalizedInput).contains(selected)
+                    || Self.generateNumberCandidates(for: normalizedInput).contains(selected)
+                if !isGenerated && !Self.isPunctuation(selected) {
+                    let reading = resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: selected)
+                    // 学習の書き込みを待たずに済むよう、記録より先に引く。
+                    nextContinuations = db.fetchContinuations(reading: reading, output: selected)
+                    db.recordPrefixes(
+                        reading: reading,
+                        output: selected,
+                        trimTrailingParticle: candidate.selectedShouldTrimTrailingJoshi
+                    )
+                }
+                let conv = azooKeyConverter; let r = inputKey; let t = selected
+                Task.detached(priority: .utility) { conv.commit(reading: r, text: t) }
+                commitText(text: selected, skipHistory: isGenerated, client: client)
             }
-            let conv = azooKeyConverter; let r = inputKey; let t = selected
-            Task.detached(priority: .utility) { conv.commit(reading: r, text: t) }
-            commitText(text: selected, skipHistory: isGenerated, client: client)
             committedText = selected
         } else {
-            if !Self.isPunctuation(inputKey) { db.recordPrefixes(reading: normalizedInput, output: inputKey) }
+            if !Self.isPunctuation(inputKey) {
+                nextContinuations = db.fetchContinuations(reading: normalizedInput, output: inputKey)
+                db.recordPrefixes(reading: normalizedInput, output: inputKey)
+            }
             commitText(text: inputKey, client: client)
             committedText = inputKey
         }
+        continuations = nextContinuations
         let nowMs = Int(Date().timeIntervalSince1970 * 1000)
         var anomaly: [String] = []
         if sessionTracker.scrollCount >= 4 { anomaly.append("deep_scroll") }
@@ -249,6 +265,7 @@ public struct InputHandler {
         client.insertText(text)
         state = CompositionState()
         localSourcesCache = nil
+        continuations = []
     }
 
     /// F6–F10 の変換確定。composingText が空なら false を返す。
@@ -265,8 +282,10 @@ public struct InputHandler {
         case KeyCode.f10: text = RomajiConverter.hiraganaToRomaji(hiragana)
         default: return false
         }
+        let nextContinuations = db.fetchContinuations(reading: hiragana, output: text)
         db.recordPrefixes(reading: hiragana, output: text)
         commitText(text: text, client: client)
+        continuations = nextContinuations
         return true
     }
 
@@ -368,6 +387,7 @@ public struct InputHandler {
         )
         sessionTracker.reset()
         localSourcesCache = nil
+        continuations = []
         return (true, .dismiss)
     }
 }

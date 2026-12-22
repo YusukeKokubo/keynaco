@@ -84,7 +84,7 @@ xcodebuild build -scheme keynaco -destination "platform=macOS" \
 |-------------|-------------|-------------|
 | `hiraganaBuiltin` / `hiraganaPreferred` | fixed | 不可 |
 | `historyExact` / `historyPrefix` | history | 可 |
-| その他（`userDict`・`azooKey`・`number`・`dateTime` 等） | dictionary | 不可 |
+| その他（`userDict`・`azooKey`・`number`・`dateTime`・`continuation` 等） | dictionary | 不可 |
 
 `fixedEnd` は先頭から連続する hiragana preferred 行数（Zenzai 診断用）。sandbox では `candidateEntries[].section` を見る。
 

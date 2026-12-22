@@ -11,6 +11,8 @@ public struct ScoredCandidate: Sendable, Equatable {
         case hiraganaBuiltin
         case number
         case dateTime
+        /// 直前に確定した語の続き。`isExact` は続きの読みを最後まで打ったか。
+        case continuation(isExact: Bool)
     }
 
     public let text: String

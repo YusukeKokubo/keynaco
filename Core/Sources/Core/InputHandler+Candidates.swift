@@ -261,6 +261,7 @@ extension InputHandler {
         }
 
         if trigger == .whileTyping,
+           matchingContinuations(for: h).isEmpty,
            Self.isBuiltinFunctionalWord(built.layout.candidates[0]) {
             return dismissWhileTyping(
                 reading: h,
@@ -303,13 +304,15 @@ extension InputHandler {
            sources.userDictRaw.isEmpty,
            dateTimeCandidates.isEmpty,
            numberCandidates.isEmpty,
+           matchingContinuations(for: sources.h).isEmpty,
            hiraganaBonusKind(for: sources.h) == nil {
             return .emptySources
         }
 
         // 打鍵中: 組み込み助詞等の reading は UI 非表示（concept 指針 1）。
         if Self.isBuiltinFunctionalWord(sources.h),
-           !hiraganaPreferredSet.contains(sources.h) {
+           !hiraganaPreferredSet.contains(sources.h),
+           matchingContinuations(for: sources.h).isEmpty {
             return .builtinReading
         }
 
@@ -340,7 +343,8 @@ extension InputHandler {
             azooKeyApiOrder: apiOrder,
             numberCandidates: numberCandidates,
             dateTimeCandidates: dateTimeCandidates,
-            trigger: trigger
+            trigger: trigger,
+            continuations: matchingContinuations(for: sources.h)
         ))
         let scoredLayout = CandidateScoredLayout.assemble(CandidateScoredLayout.Input(
             scored: scored

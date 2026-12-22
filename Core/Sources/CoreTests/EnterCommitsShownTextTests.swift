@@ -108,7 +108,7 @@ final class EnterCommitsShownTextTests: XCTestCase {
 }
 
 /// 本番の converter と同じく、取得した読みをキャッシュし、より短い読みのキャッシュを暫定表示に流用させる。
-private final class ReadingEchoStub: BaseAzooKeyStub, @unchecked Sendable {
+final class ReadingEchoStub: BaseAzooKeyStub, @unchecked Sendable {
     private var fetched: [String: [AzooKeyCandidate]] = [:]
 
     override func requestCandidates(hiragana: String, leftSideContext: String?, richCandidates: Bool) -> [AzooKeyCandidate] {

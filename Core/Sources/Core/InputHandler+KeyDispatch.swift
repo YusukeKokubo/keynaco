@@ -11,9 +11,12 @@ extension InputHandler {
         modifiers: NSEvent.ModifierFlags,
         client: TextInputClient
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
-        // キー処理前の候補パネル。分岐中に session が書き換わっても、判断はこの時点の見た目で行う。
-        let candidate = candidateSession.makeContext()
         clearPendingAzooKeyReading()
+        // 組成なしのキー（句読点・改行・カーソル移動など）を挟んだら、直前の確定の続きではなくなる。
+        let wasComposing = state.isComposing
+        defer {
+            if !wasComposing, !state.isComposing, !candidateSession.isContinuationMode { continuations = [] }
+        }
         let isBackspace = keyCode == KeyCode.backspace || characters == "\u{08}"
         clearLastConfirmedContextUnlessBackspace(isBackspace: isBackspace)
 
@@ -28,6 +31,14 @@ extension InputHandler {
         let suppressModeSwitchEcho = ignoreNextModeSwitch
         ignoreNextModeSwitch = false
 
+        if candidateSession.isContinuationMode,
+           let handled = handleContinuationModeKey(
+               keyCode: keyCode, isBackspace: isBackspace, modifiers: modifiers, client: client) {
+            return handled
+        }
+
+        // キー処理前の候補パネル。分岐中に session が書き換わっても、判断はこの時点の見た目で行う。
+        let candidate = candidateSession.makeContext()
         let route = KeyDispatch.route(KeyDispatchInput.make(
             keyCode: keyCode,
             isBackspace: isBackspace,
@@ -48,7 +59,7 @@ extension InputHandler {
 
         case .functionKey:
             let consumed = handleFunctionKey(keyCode: keyCode, client: client)
-            return (consumed, consumed ? .dismiss : .none)
+            return (consumed, consumed ? continuationActionAfterCommit() : .none)
 
         case .modeSwitch(let suppressEcho):
             return handleModeSwitchKey(keyCode: keyCode, suppressEcho: suppressEcho, candidate: candidate, client: client)
@@ -141,7 +152,7 @@ extension InputHandler {
                 return (false, .none)
             }
             commitComposition(client: client)
-            return (true, .dismiss)
+            return (true, continuationActionAfterCommit())
         case .escape:
             return doEscape(client: client)
         case .backspace:

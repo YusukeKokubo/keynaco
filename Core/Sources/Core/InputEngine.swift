@@ -122,6 +122,7 @@ public final class InputEngine {
         handler.ignoreNextModeSwitch = true
         handler.deferAzooKeyWhileTyping = true
         handler.candidateSession.reset()
+        handler.continuations = []
     }
 
     /// IMK の `commitComposition`（フォーカス移動・入力ソース切替）。表示中の選択で組成を確定し、文脈を捨てる。
@@ -129,12 +130,19 @@ public final class InputEngine {
     public func commitForDeactivation(client: TextInputClient) -> InputEffects? {
         cancelAsyncWork()
         let session = handler.candidateSession
+        // 続きはまだ選ばれていないので、確定せず消す（残すとアプリが marked text を本文にしてしまう）。
+        if session.isContinuationMode {
+            handler.applyCandidateAction(.dismiss, client: client)
+            handler.continuations = []
+            return takeEffects()
+        }
         guard !(session.isVisible && handler.state.composedHiragana.isEmpty && !session.isBracketMode) else {
             return nil
         }
         handler.commitComposition(client: client, candidate: session.makeContext())
         let effects = takeEffects()
         handler.candidateSession.reset()
+        handler.continuations = []
         handler.leftContextIMKCache = .empty
         handler.leftContext = .empty
         return effects

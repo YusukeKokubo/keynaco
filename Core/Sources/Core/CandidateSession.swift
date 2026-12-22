@@ -40,6 +40,8 @@ public struct CandidateSession: Sendable, Equatable {
     public var azooKeyApiOrder: [String] = []
     /// 括弧候補（`(` → `（` `）` …）を出しとる。行が括弧候補そのもの。
     public private(set) var isBracketMode = false
+    /// 確定直後の続き（「ありがとう」→「ございます」）を出しとる。組成は空で、行が続きそのもの。
+    public private(set) var isContinuationMode = false
 
     /// `isVisible` と `isExplicitlySelected` から導出する操作フェーズ。
     public var panelInteraction: CandidatePanelInteraction {
@@ -69,6 +71,11 @@ public struct CandidateSession: Sendable, Equatable {
     /// 括弧候補モードへ入る。`apply(.show)` とセットで呼ぶ（`handleBracketChar` 経路）。抜けるのは `reset()`。
     public mutating func beginBracketMode() {
         isBracketMode = true
+    }
+
+    /// 続きモードへ入る。`apply(.show)` とセットで呼ぶ（`continuationActionAfterCommit`）。抜けるのは `reset()`。
+    public mutating func beginContinuationMode() {
+        isContinuationMode = true
     }
 
     public mutating func reset() {

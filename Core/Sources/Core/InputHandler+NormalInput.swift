@@ -146,7 +146,8 @@ public extension InputHandler {
         base: String, wasExplicitlySelected: Bool, candidate: CandidateContext, client: TextInputClient
     ) -> (consumed: Bool, candidateAction: CandidateAction) {
         if wasExplicitlySelected { _ = doConfirmSelection(candidate: candidate, client: client) }
-        let needsRefresh = state.addRomaji(base)
+        // 続きがあれば 1 文字目から出す（通常の打鍵サジェストは 2 文字から）。
+        let needsRefresh = state.addRomaji(base) || !matchingContinuations(for: state.composedHiragana).isEmpty
         let candidateAction: CandidateAction = needsRefresh
             ? buildCandidateListForTrigger(.whileTyping)
             : .dismiss
