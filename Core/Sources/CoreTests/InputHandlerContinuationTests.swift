@@ -347,4 +347,100 @@ final class InputHandlerContinuationTests: XCTestCase {
         press(KeyCode.enter)
         XCTAssertEqual(client.inserted, ["ありがとう", "ございます"])
     }
+
+    // MARK: - 結末のログ
+
+    /// 続きを 2 つ出してからキーを順に送り、出た記録をすべて返す。
+    private func outcomes(_ keys: (InputEngine.KeyStroke)...) -> [ContinuationRecord] {
+        let db = DatabaseManager(inMemory: true)
+        engine = InputEngine(handler: InputHandler(db: db, azooKeyConverter: BaseAzooKeyStub()))
+        client = MockTextClient()
+        learn("ありがとうございます", "ありがとうございます", times: 5)
+        learn("ありがとうございました", "ありがとうございました", times: 2)
+        commitArigatou()
+        XCTAssertEqual(client.markedText, "ございます")
+        return keys.flatMap {
+            engine.keyDown($0, client: client, environment: Self.environment).effects.continuationRecords
+        }
+    }
+
+    private static func key(
+        _ keyCode: UInt16, _ characters: String? = nil, _ modifiers: NSEvent.ModifierFlags = []
+    ) -> InputEngine.KeyStroke {
+        .init(keyCode: keyCode, characters: characters, baseCharacters: characters, modifiers: modifiers)
+    }
+
+    private static func char(_ c: String) -> InputEngine.KeyStroke { key(0, c) }
+
+    func testEachContinuationIsRecordedOnceWithItsOutcome() {
+        let enter = Self.key(KeyCode.enter, "\r")
+        let cases: [(String, [ContinuationRecord], ContinuationOutcome)] = [
+            ("Enter", outcomes(enter, enter), .accepted),
+            ("Tab, Enter", outcomes(Self.key(KeyCode.tab, "\t"), enter), .acceptedOther),
+            ("Escape", outcomes(Self.key(KeyCode.escape, "\u{1B}"), Self.char("g"), Self.char("o")), .dismissed),
+            ("Backspace", outcomes(Self.key(KeyCode.backspace, "\u{7F}"), Self.char("g"), Self.char("o")), .dismissed),
+            ("go za Enter", outcomes(
+                Self.char("g"), Self.char("o"), Self.char("z"), Self.char("a"), enter), .typedMatch),
+            ("ka", outcomes(Self.char("k"), Self.char("a"), enter), .typedOther),
+            ("句読点", outcomes(Self.key(47, "."), enter), .typedOther),
+            ("g Backspace", outcomes(Self.char("g"), Self.key(KeyCode.backspace, "\u{7F}")), .typedOther),
+            ("Shift+Enter", outcomes(Self.key(KeyCode.enter, "\r", .shift)), .passedThrough),
+            ("Space", outcomes(Self.key(KeyCode.space, " ")), .passedThrough),
+            ("Cmd+A", outcomes(Self.key(0, "a", .command)), .passedThrough),
+            ("英数", outcomes(Self.key(KeyCode.eisu, "")), .passedThrough),
+            ("→", outcomes(Self.key(KeyCode.rightArrow, "\u{F703}")), .passedThrough),
+        ]
+        for (label, records, expected) in cases {
+            XCTAssertEqual(records.map(\.outcome), [expected], label)
+            XCTAssertEqual(records.first?.shownCount, 2, label)
+        }
+    }
+
+    func testTypedOutcomeWaitsForFirstKana() {
+        XCTAssertTrue(outcomes(Self.char("g")).isEmpty)
+        let effects = engine.commitForDeactivation(client: client)
+        XCTAssertEqual(effects?.continuationRecords.map(\.outcome), [.typedOther])
+    }
+
+    func testFocusChangeIsRecordedOnce() {
+        XCTAssertTrue(outcomes().isEmpty)
+        XCTAssertEqual(
+            engine.commitForDeactivation(client: client)?.continuationRecords.map(\.outcome), [.focusLost]
+        )
+        engine.activate()
+        XCTAssertTrue(engine.handler.effects.continuationRecords.isEmpty)
+    }
+
+    func testNoRecordWhenContinuationIsNotShown() {
+        learn("ありがとうございます", "ありがとうございます", times: 1)
+        type("arigatou")
+        var records = engine.keyDown(Self.key(KeyCode.f6), client: client, environment: Self.environment)
+            .effects.continuationRecords
+        for c in ["g", "o"] {
+            records += engine.keyDown(Self.char(c), client: client, environment: Self.environment)
+                .effects.continuationRecords
+        }
+        XCTAssertTrue(records.isEmpty)
+    }
+
+    /// 書き出す行に入る文字列は結末・版・時刻だけ。
+    func testLogLineContainsNoTypedText() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("continuation-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let record = try XCTUnwrap(outcomes(Self.char("g"), Self.char("o")).first)
+        let logger = ContinuationLogger(fileURL: url)
+        logger.append(record: record, appVersion: "1.0+1")
+        logger.flushForced()
+
+        let lines = try String(contentsOf: url, encoding: .utf8).split(separator: "\n")
+        XCTAssertEqual(lines.count, 1)
+        let object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as? [String: Any]
+        )
+        XCTAssertEqual(Set(object.keys), ["ts", "ts_iso", "version", "outcome", "shown_count"])
+        XCTAssertEqual(object["outcome"] as? String, "typed_match")
+        XCTAssertEqual(object["shown_count"] as? Int, 2)
+        XCTAssertTrue(lines[0].allSatisfy(\.isASCII))
+    }
 }

@@ -15,6 +15,7 @@ extension InputHandler {
         // 組成なしのキー（句読点・改行・カーソル移動など）を挟んだら、直前の確定の続きではなくなる。
         let wasComposing = state.isComposing
         defer {
+            settleTypedContinuationOutcome()
             if !wasComposing, !state.isComposing, !candidateSession.isContinuationMode { continuations = [] }
         }
         let isBackspace = keyCode == KeyCode.backspace || characters == "\u{08}"
@@ -33,7 +34,8 @@ extension InputHandler {
 
         if candidateSession.isContinuationMode,
            let handled = handleContinuationModeKey(
-               keyCode: keyCode, isBackspace: isBackspace, modifiers: modifiers, client: client) {
+               keyCode: keyCode, characters: characters, isBackspace: isBackspace,
+               modifiers: modifiers, client: client) {
             return handled
         }
 

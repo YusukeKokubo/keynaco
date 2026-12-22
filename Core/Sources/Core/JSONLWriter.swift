@@ -23,6 +23,13 @@ enum JSONLWriter {
             logLabel: "divergence log"
         )
 
+        static let continuationLog = TrimPolicy(
+            userDefaultsKey: "lastContinuationLogTrimDate",
+            maxLines: 20_000,
+            retentionDays: 30,
+            logLabel: "continuation log"
+        )
+
         static let fetchLog = TrimPolicy(
             userDefaultsKey: "lastFetchLogTrimDate",
             maxLines: 100_000,

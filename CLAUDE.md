@@ -41,6 +41,7 @@ macOS 向け IME（Input Method Editor）。InputMethodKit + SQLite。
 | `test_candidate_cleanup_sandbox.sh` | passive/explicit Space・機能語 dismiss のソケット回帰（候補整理後の主要動線） |
 | `cleanup_history_db.py` | history.db の重複読み統合・助詞行削除（ドライランあり。`--apply` で実行・自動バックアップ） |
 | `test_prefix_focus.py` | 打鍵中 prefix focus の品詞別モーラ閾値回帰（形容詞 3 / 動詞 3 / 名詞 2 / 拗音 mora_count） |
+| `analyze_continuation.py` | `continuation_log.jsonl`（確定直後の続き）の結末ごとの件数と割合 |
 | `analyze_input.py` | `input_log.jsonl` の入力品質分析（`--ts-start` / `--ts-end` / `--tail` で期間・件数を絞れる） |
 
 ## ビルド・インストール
@@ -95,7 +96,7 @@ xcodebuild build -scheme keynaco -destination "platform=macOS" \
 
 ## パフォーマンス計測
 
-Instruments は IME では実用的でない（UI にフォーカスが奪われ自然な打鍵ができない）。in-process 記録が唯一の実用手段で、`~/Library/Application Support/keynaco/` 配下の 3 種の JSONL に落ちる。ログの内訳とフラッシュ条件は `/keynaco-latency-profiler` スキルの `references/log-files.md` を参照。
+Instruments は IME では実用的でない（UI にフォーカスが奪われ自然な打鍵ができない）。in-process 記録が唯一の実用手段で、`~/Library/Application Support/keynaco/` 配下の JSONL に落ちる。ログの内訳とフラッシュ条件は `/keynaco-latency-profiler` スキルの `references/log-files.md` を参照。
 
 ## テスト方針
 

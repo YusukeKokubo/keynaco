@@ -113,6 +113,7 @@ public final class InputEngine {
     /// 入力ソースが有効になった直後（`activateServer`）。前のアプリの組成・文脈・候補を持ち越さない。
     public func activate() {
         cancelAsyncWork()
+        handler.recordContinuationFocusLoss()
         handler.state = CompositionState()
         handler.invalidateMarkedTextSyncCache()
         handler.committedHistory = []
@@ -129,6 +130,7 @@ public final class InputEngine {
     /// 組成ひらがな無しで候補だけ出とる状態（括弧モード以外）は確定せず `nil` を返す。
     public func commitForDeactivation(client: TextInputClient) -> InputEffects? {
         cancelAsyncWork()
+        handler.recordContinuationFocusLoss()
         let session = handler.candidateSession
         // 続きはまだ選ばれていないので、確定せず消す（残すとアプリが marked text を本文にしてしまう）。
         if session.isContinuationMode {

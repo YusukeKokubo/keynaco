@@ -112,6 +112,9 @@ public struct InputHandler {
     /// 直前に確定した語の続き。組成なしのキーを挟むか、次の確定・Escape で空になる。
     public internal(set) var continuations: [Continuation] = []
 
+    /// 出した続きの結末待ち。結末が決まったら `effects.continuationRecords` に 1 件出して `nil` に戻す。
+    var pendingContinuationOutcome: PendingContinuationOutcome?
+
     public init(db: DatabaseManager = .shared, azooKeyConverter: (any AzooKeyConverting)? = nil) {
         self.db = db
         self.azooKeyConverter = azooKeyConverter ?? AzooKeyConverter()

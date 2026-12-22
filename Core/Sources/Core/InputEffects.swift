@@ -7,6 +7,8 @@ public struct InputEffects: Sendable {
     public var sessionRecord: InputSessionRecord?
     /// 確定が Zenzai の 1 位と違ったときの記録（divergence_log）。
     public var divergenceRecord: CandidateDivergenceRecord?
+    /// 確定直後に出した続きの結末（continuation_log）。出した 1 回につき 1 件。
+    public var continuationRecords: [ContinuationRecord] = []
     /// 確定直後の Backspace で `penalizeAll` を走らせた。ホストは前のセッション記録に反映する。
     public var penalized = false
     /// 確定した語と、そのときの読み（送出順）。POS 分類の入力。
