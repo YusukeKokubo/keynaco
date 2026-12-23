@@ -822,7 +822,7 @@ final class IMESandboxWindow: NSWindow, NSSplitViewDelegate,
         lines.append("selectedText : \(s.selectedText ?? "(nil)")")
         lines.append("fixedEnd     : \(s.fixedEnd)")
         for (i, c) in s.candidates.enumerated() {
-            lines.append("  [\(i)] \(c)\(i == s.selectedRow ? " ★" : "")")
+            lines.append("  [\(i)] \(c)\(s.selectedText != nil && i == s.selectedRow ? " ★" : "")")
         }
         if let build = s.candidateBuild {
             lines.append("")

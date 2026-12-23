@@ -56,12 +56,15 @@ final class InputHandlerContinuationTests: XCTestCase {
 
     // MARK: - 確定した瞬間
 
-    func testContinuationIsShownAsMarkedTextRightAfterCommitAndEnterAcceptsIt() {
+    func testContinuationIsShownRightAfterCommitAndTabThenEnterAcceptsIt() {
         learn("ありがとうございます", "ありがとうございます", times: 2)
         commitArigatou()
-        XCTAssertEqual(client.markedText, "ございます")
         XCTAssertEqual(engine.handler.candidateSession.candidates, ["ございます"])
+        XCTAssertNil(engine.handler.candidateSession.selectedText)
+        XCTAssertEqual(client.markedText, "", "選ぶまでは入力欄に出さない")
 
+        XCTAssertTrue(press(KeyCode.tab))
+        XCTAssertEqual(client.markedText, "ございます")
         XCTAssertTrue(press(KeyCode.enter))
         XCTAssertEqual(client.inserted, ["ありがとう", "ございます"])
         XCTAssertEqual(client.markedText, "")
@@ -80,7 +83,7 @@ final class InputHandlerContinuationTests: XCTestCase {
         XCTAssertEqual(engine.handler.candidateSession.selectedText, "東京")
         press(KeyCode.enter)
         XCTAssertEqual(client.inserted, ["東京"])
-        XCTAssertEqual(client.markedText, "都庁")
+        XCTAssertEqual(engine.handler.candidateSession.candidates, ["都庁"])
     }
 
     func testWordCommittedOnceWaitsForTyping() {
@@ -95,6 +98,106 @@ final class InputHandlerContinuationTests: XCTestCase {
     func testUserDictWordIsShownImmediately() {
         db.addUserDict(input: "ありがとうございます", output: "ありがとうございます")
         commitArigatou()
+        XCTAssertEqual(engine.handler.candidateSession.candidates, ["ございます"])
+    }
+
+    /// 続きのある語・無い語を確定した直後に `keys` を順に押し、外から見える結果を返す。
+    private func resultAfterCommit(
+        hasContinuation: Bool, _ keys: [(UInt16, NSEvent.ModifierFlags)]
+    ) -> [String] {
+        engine = InputEngine(handler: InputHandler(
+            db: DatabaseManager(inMemory: true), azooKeyConverter: BaseAzooKeyStub()))
+        client = MockTextClient()
+        if hasContinuation { learn("ありがとうございます", "ありがとうございます", times: 5) }
+        commitArigatou()
+        XCTAssertEqual(engine.handler.candidateSession.isVisible, hasContinuation)
+        let consumed = keys.map { press($0.0, $0.1) }.last ?? false
+        XCTAssertFalse(engine.handler.candidateSession.isVisible, "\(keys)")
+        return [
+            "consumed=\(consumed)", "count=\(count("ありがとう", "ありがとう"))",
+            "ascii=\(engine.handler.isAsciiMode)", "history=\(engine.handler.committedHistory)",
+            "buffer=\(engine.handler.sessionTextBuffer)", "marked=\(client.markedText)",
+        ] + client.inserted
+    }
+
+    private static let keysThatIgnoreContinuation: [(UInt16, NSEvent.ModifierFlags)] = [
+        (KeyCode.enter, []), (KeyCode.enter, .shift), (KeyCode.enter, .command), (KeyCode.space, []),
+        (KeyCode.escape, []), (KeyCode.backspace, []), (KeyCode.backspace, .shift), (KeyCode.backspace, .command),
+        (KeyCode.upArrow, []), (KeyCode.leftArrow, []), (KeyCode.rightArrow, []),
+        (KeyCode.downArrow, .shift), (KeyCode.downArrow, .command), (KeyCode.downArrow, .option),
+        (KeyCode.downArrow, .control), (KeyCode.tab, .shift), (KeyCode.tab, .control), (KeyCode.tab, .command),
+        (KeyCode.eisu, []), (KeyCode.kana, []), (KeyCode.f6, []), (KeyCode.f7, []), (KeyCode.f10, []),
+    ]
+
+    /// 選ばなければ、確定直後のキーは続きが無いときと同じ結果になる。続きはそこで消える。
+    func testUnselectedContinuationDoesNotChangeOtherKeys() {
+        for key in Self.keysThatIgnoreContinuation {
+            XCTAssertEqual(
+                resultAfterCommit(hasContinuation: true, [key]),
+                resultAfterCommit(hasContinuation: false, [key]), "\(key)"
+            )
+            _ = resultAfterCommit(hasContinuation: true, [key])
+            type("go")
+            XCTAssertNotEqual(engine.handler.candidateSession.selectedText, "ございます", "\(key)")
+        }
+    }
+
+    /// 選んだ続きは、移動・取り消し・Enter 以外のキーで確定してから、そのキーを処理する。
+    func testOtherKeysCommitSelectedContinuationFirst() {
+        let keys: [(UInt16, NSEvent.ModifierFlags)] = [
+            (KeyCode.enter, .shift), (KeyCode.enter, .command), (KeyCode.space, []),
+            (KeyCode.leftArrow, []), (KeyCode.rightArrow, []), (KeyCode.eisu, []),
+        ]
+        for key in keys {
+            let plain = resultAfterCommit(hasContinuation: false, [key])
+            let selected = resultAfterCommit(hasContinuation: true, [(KeyCode.tab, []), key])
+            XCTAssertEqual(client.inserted, ["ありがとう", "ございます"], "\(key)")
+            XCTAssertEqual(client.markedText, "", "\(key)")
+            XCTAssertEqual(selected[0], plain[0], "\(key)")
+            XCTAssertEqual(count("ありがとうございます", "ありがとうございます"), 6, "\(key)")
+            press(KeyCode.backspace)
+            XCTAssertEqual(count("ありがとうございます", "ありがとうございます"), 6, "取り消しの Backspace ではない")
+        }
+    }
+
+    func testCharactersCommitSelectedContinuationFirst() {
+        for (typed, marked) in [("k", "k"), ("ka", "か"), (".", "。")] {
+            _ = resultAfterCommit(hasContinuation: false, [])
+            learn("ありがとうございます", "ありがとうございます", times: 5)
+            commitArigatou()
+            press(KeyCode.tab)
+            type(typed)
+            XCTAssertEqual(client.inserted.last, "ございます")
+            XCTAssertEqual(client.markedText, marked)
+        }
+    }
+
+    /// いつもの候補と同じく、↓ でも選べる。
+    func testDownArrowSelectsFirstThenMoves() {
+        learn("ありがとうございます", "ありがとうございます", times: 5)
+        learn("ありがとうございました", "ありがとうございました", times: 2)
+        commitArigatou()
+        // 実機の矢印キーには numericPad と function が付く。
+        XCTAssertTrue(press(KeyCode.downArrow, [.numericPad, .function]))
+        XCTAssertEqual(client.markedText, "ございます")
+        press(KeyCode.downArrow)
+        XCTAssertEqual(client.markedText, "ございました")
+        press(KeyCode.enter)
+        XCTAssertEqual(client.inserted, ["ありがとう", "ございました"])
+    }
+
+    func testTabSelectsFirstThenMoves() {
+        learn("ありがとうございます", "ありがとうございます", times: 5)
+        learn("ありがとうございました", "ありがとうございました", times: 2)
+        commitArigatou()
+        press(KeyCode.tab)
+        XCTAssertEqual(client.markedText, "ございます")
+        press(KeyCode.downArrow)
+        XCTAssertEqual(client.markedText, "ございました")
+        press(KeyCode.upArrow)
+        XCTAssertEqual(client.markedText, "ございます")
+        press(KeyCode.tab)
+        press(KeyCode.tab, .shift)
         XCTAssertEqual(client.markedText, "ございます")
     }
 
@@ -102,6 +205,7 @@ final class InputHandlerContinuationTests: XCTestCase {
         learn("ありがとうございます", "ありがとうございます", times: 5)
         learn("ありがとうございました", "ありがとうございました", times: 2)
         commitArigatou()
+        press(KeyCode.tab)
         press(KeyCode.tab)
         XCTAssertEqual(client.markedText, "ございました")
         press(KeyCode.enter)
@@ -113,6 +217,7 @@ final class InputHandlerContinuationTests: XCTestCase {
         for key in [KeyCode.escape, KeyCode.backspace] {
             client = MockTextClient()
             commitArigatou()
+            press(KeyCode.tab)
             XCTAssertTrue(press(key))
             XCTAssertEqual(client.inserted, ["ありがとう"])
             XCTAssertEqual(client.markedText, "")
@@ -120,30 +225,6 @@ final class InputHandlerContinuationTests: XCTestCase {
             XCTAssertNotEqual(engine.handler.candidateSession.selectedText, "ございます", "消したあとは続きにしない")
             press(KeyCode.escape)
         }
-    }
-
-    func testShiftEnterAndCommandKeysPassThroughWithoutCommitting() {
-        learn("ありがとうございます", "ありがとうございます", times: 2)
-        for modifiers: NSEvent.ModifierFlags in [.shift, .command] {
-            client = MockTextClient()
-            commitArigatou()
-            XCTAssertFalse(press(KeyCode.enter, modifiers))
-            XCTAssertEqual(client.inserted, ["ありがとう"])
-            XCTAssertEqual(client.markedText, "")
-        }
-    }
-
-    /// Space は変換ではなく空白なので、続きだけ消してアプリへ渡す。
-    func testSpacePassesThroughAndRemovesContinuation() {
-        learn("ありがとうございます", "ありがとうございます", times: 2)
-        commitArigatou()
-        XCTAssertEqual(client.markedText, "ございます")
-        XCTAssertFalse(press(KeyCode.space))
-        XCTAssertEqual(client.inserted, ["ありがとう"])
-        XCTAssertEqual(client.markedText, "")
-        XCTAssertFalse(engine.handler.candidateSession.isVisible)
-        type("go")
-        XCTAssertNotEqual(engine.handler.candidateSession.selectedText, "ございます")
     }
 
     func testPunctuationReplacesContinuation() {
@@ -158,13 +239,20 @@ final class InputHandlerContinuationTests: XCTestCase {
         XCTAssertNotEqual(engine.handler.candidateSession.selectedText, "ございます")
     }
 
-    func testFocusChangeDropsContinuationWithoutCommitting() {
-        learn("ありがとうございます", "ありがとうございます", times: 2)
-        commitArigatou()
-        XCTAssertNotNil(engine.commitForDeactivation(client: client))
-        XCTAssertEqual(client.inserted, ["ありがとう"])
-        XCTAssertEqual(client.markedText, "")
-        XCTAssertFalse(engine.handler.candidateSession.isVisible)
+    func testFocusChangeCommitsOnlySelectedContinuation() {
+        for selects in [false, true] {
+            engine = InputEngine(handler: InputHandler(
+                db: DatabaseManager(inMemory: true), azooKeyConverter: BaseAzooKeyStub()))
+            client = MockTextClient()
+            learn("ありがとうございます", "ありがとうございます", times: 2)
+            commitArigatou()
+            if selects { press(KeyCode.tab) }
+            XCTAssertNotNil(engine.commitForDeactivation(client: client))
+            XCTAssertEqual(client.inserted, selects ? ["ありがとう", "ございます"] : ["ありがとう"])
+            XCTAssertEqual(client.markedText, "")
+            XCTAssertFalse(engine.handler.candidateSession.isVisible)
+            XCTAssertEqual(count("ありがとうございます", "ありがとうございます"), selects ? 3 : 2)
+        }
     }
 
     // MARK: - 続きを打つ
@@ -301,7 +389,7 @@ final class InputHandlerContinuationTests: XCTestCase {
             learn("ありがとうございます", "ありがとうございます", times: 5)
             learn("ありがとうございました", "ありがとうございました", times: 2)
             commitArigatou()
-            XCTAssertEqual(client.markedText, "ございます")
+            XCTAssertTrue(engine.handler.candidateSession.isContinuationMode)
             for (label, code) in sequence {
                 if label == "★" {
                     await engine.scheduler.releaseHeldFetch()
@@ -358,7 +446,7 @@ final class InputHandlerContinuationTests: XCTestCase {
         learn("ありがとうございます", "ありがとうございます", times: 5)
         learn("ありがとうございました", "ありがとうございました", times: 2)
         commitArigatou()
-        XCTAssertEqual(client.markedText, "ございます")
+        XCTAssertTrue(engine.handler.candidateSession.isContinuationMode)
         return keys.flatMap {
             engine.keyDown($0, client: client, environment: Self.environment).effects.continuationRecords
         }
@@ -374,17 +462,22 @@ final class InputHandlerContinuationTests: XCTestCase {
 
     func testEachContinuationIsRecordedOnceWithItsOutcome() {
         let enter = Self.key(KeyCode.enter, "\r")
+        let tab = Self.key(KeyCode.tab, "\t")
         let cases: [(String, [ContinuationRecord], ContinuationOutcome)] = [
-            ("Enter", outcomes(enter, enter), .accepted),
-            ("Tab, Enter", outcomes(Self.key(KeyCode.tab, "\t"), enter), .acceptedOther),
-            ("Escape", outcomes(Self.key(KeyCode.escape, "\u{1B}"), Self.char("g"), Self.char("o")), .dismissed),
-            ("Backspace", outcomes(Self.key(KeyCode.backspace, "\u{7F}"), Self.char("g"), Self.char("o")), .dismissed),
+            ("Tab, Enter", outcomes(tab, enter, enter), .accepted),
+            ("Tab, Tab, Enter", outcomes(tab, tab, enter), .acceptedOther),
+            ("Enter", outcomes(enter, enter), .ignoredEnter),
+            ("Tab, 1 文字", outcomes(tab, Self.char("k"), Self.char("a")), .accepted),
+            ("Escape", outcomes(Self.key(KeyCode.escape, "\u{1B}")), .passedThrough),
+            ("Tab, Escape", outcomes(tab, Self.key(KeyCode.escape, "\u{1B}"), Self.char("g"), Self.char("o")), .dismissed),
+            ("Backspace", outcomes(Self.key(KeyCode.backspace, "\u{7F}"), Self.char("g"), Self.char("o")), .passedThrough),
+            ("Tab, Backspace", outcomes(tab, Self.key(KeyCode.backspace, "\u{7F}"), Self.char("g"), Self.char("o")), .dismissed),
             ("go za Enter", outcomes(
                 Self.char("g"), Self.char("o"), Self.char("z"), Self.char("a"), enter), .typedMatch),
             ("ka", outcomes(Self.char("k"), Self.char("a"), enter), .typedOther),
             ("句読点", outcomes(Self.key(47, "."), enter), .typedOther),
             ("g Backspace", outcomes(Self.char("g"), Self.key(KeyCode.backspace, "\u{7F}")), .typedOther),
-            ("Shift+Enter", outcomes(Self.key(KeyCode.enter, "\r", .shift)), .passedThrough),
+            ("Shift+Enter", outcomes(Self.key(KeyCode.enter, "\r", .shift)), .ignoredEnter),
             ("Space", outcomes(Self.key(KeyCode.space, " ")), .passedThrough),
             ("Cmd+A", outcomes(Self.key(0, "a", .command)), .passedThrough),
             ("英数", outcomes(Self.key(KeyCode.eisu, "")), .passedThrough),
@@ -438,7 +531,7 @@ final class InputHandlerContinuationTests: XCTestCase {
         let object = try XCTUnwrap(
             JSONSerialization.jsonObject(with: Data(lines[0].utf8)) as? [String: Any]
         )
-        XCTAssertEqual(Set(object.keys), ["ts", "ts_iso", "version", "outcome", "shown_count"])
+        XCTAssertEqual(Set(object.keys), ["format", "ts", "ts_iso", "version", "outcome", "shown_count"])
         XCTAssertEqual(object["outcome"] as? String, "typed_match")
         XCTAssertEqual(object["shown_count"] as? Int, 2)
         XCTAssertTrue(lines[0].allSatisfy(\.isASCII))

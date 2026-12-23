@@ -41,6 +41,7 @@ public struct CandidateSession: Sendable, Equatable {
     /// 括弧候補（`(` → `（` `）` …）を出しとる。行が括弧候補そのもの。
     public private(set) var isBracketMode = false
     /// 確定直後の続き（「ありがとう」→「ございます」）を出しとる。組成は空で、行が続きそのもの。
+    /// 頼まれずに出すので、Tab・↓ で選ぶまではどの行も選択中にしない（`highlightedRow` が `nil`）。
     public private(set) var isContinuationMode = false
 
     /// `isVisible` と `isExplicitlySelected` から導出する操作フェーズ。
@@ -49,9 +50,14 @@ public struct CandidateSession: Sendable, Equatable {
         return isExplicitlySelected ? .explicit : .passive
     }
 
+    /// ハイライトする行。続きモードで選ぶ前は `nil`。
+    public var highlightedRow: Int? {
+        guard rows.indices.contains(selectedRow), !isContinuationMode || isExplicitlySelected else { return nil }
+        return selectedRow
+    }
+
     public var selectedText: String? {
-        guard isVisible, rows.indices.contains(selectedRow) else { return nil }
-        return rows[selectedRow].text
+        highlightedRow.map { rows[$0].text }
     }
 
     /// `CandidateContext` を現在のフィールドから組み立てる。呼ぶたびに再計算される。
@@ -113,7 +119,8 @@ public struct CandidateSession: Sendable, Equatable {
             reset()
         case .selectNext:
             guard isVisible, !rows.isEmpty else { break }
-            selectedRow = (selectedRow + 1) % rows.count
+            // 何も選んでいなければ、先頭の行を選ぶ。
+            if let row = highlightedRow { selectedRow = (row + 1) % rows.count }
             isExplicitlySelected = true
         case .selectPrev:
             guard isVisible, !rows.isEmpty else { break }

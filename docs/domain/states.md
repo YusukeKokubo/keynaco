@@ -12,7 +12,7 @@
 | **候補サジェスト中** | 組成中 + 候補窓表示 + `isExplicitlySelected = false`（`.passive`） |
 | **候補選択中** | 組成中 + `isExplicitlySelected = true`（`.explicit`。↑↓ / Tab / Space リビルド後）|
 | **括弧モード** | `CandidateSession.isBracketMode`（`InputHandler.candidateSession`。組成空で `[`/`(`/`!`/`?`/`/`/`.`/`,` 等の記号キーを入力） |
-| **続きモード** | `CandidateSession.isContinuationMode`（組成空。確定直後に、その語の続きを marked text と候補窓に出す） |
+| **続きモード** | `CandidateSession.isContinuationMode`（組成空。確定直後に、その語の続きを候補窓に出す。Tab・↓ で選ぶまでは marked text に出さず、どの行も選択中にしない） |
 
 ## 状態遷移図
 
@@ -48,11 +48,12 @@ stateDiagram-v2
     括弧モード --> 組成中 : その他キー（選択候補を確定してから通常入力）
 
     組成中 --> 続きモード : Enter / F6-F10（続きがある語の確定）
-    続きモード --> 続きモード : ↑↓ / Tab（別の続きへ移動）
-    続きモード --> 待機 : Enter（続きを確定）
-    続きモード --> 待機 : Escape / Backspace（続きだけ消す）
-    続きモード --> 組成中 : かな系キー入力（続きを消してから通常入力）
-    続きモード --> 括弧モード : 記号キー（続きを消してから）
+    続きモード --> 続きモード : Tab / ↓（続きを選ぶ。選んだあとは ↑↓ / Tab で移動）
+    続きモード --> 待機 : Tab / ↓ 以外（選んでいなければ続きを消し、続きが無いときと同じ処理）
+    続きモード --> 待機 : Enter（選んだ続きを確定）
+    続きモード --> 待機 : Escape / Backspace（選んだ続きを消す）
+    続きモード --> 組成中 : かな系キー入力（選んだ続きは確定してから通常入力）
+    続きモード --> 括弧モード : 記号キー（選んだ続きは確定してから）
 ```
 
 **Space の補足**: 候補窓表示中でも `isExplicitlySelected=false`（`.passive`）なら Space は次候補ではなく explicit リビルド。↑↓ / Tab で explicit 移行後の Space のみ次候補。

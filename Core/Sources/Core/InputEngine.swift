@@ -131,14 +131,12 @@ public final class InputEngine {
     /// 組成ひらがな無しで候補だけ出とる状態（括弧モード以外）は確定せず `nil` を返す。
     public func commitForDeactivation(client: TextInputClient) -> InputEffects? {
         cancelAsyncWork()
+        if handler.candidateSession.isContinuationMode {
+            handler.confirmSelectedContinuation(client: client)
+            handler.candidateSession.reset()
+        }
         handler.recordContinuationFocusLoss()
         let session = handler.candidateSession
-        // 続きはまだ選ばれていないので、確定せず消す（残すとアプリが marked text を本文にしてしまう）。
-        if session.isContinuationMode {
-            handler.applyCandidateAction(.dismiss, client: client)
-            handler.continuations = []
-            return takeEffects()
-        }
         guard !(session.isVisible && handler.state.composedHiragana.isEmpty && !session.isBracketMode) else {
             return nil
         }

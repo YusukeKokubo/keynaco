@@ -24,7 +24,8 @@ struct CandidatePanelModel: Equatable {
     }
 
     var candidates: [String] { session.candidates }
-    var selectedRow: Int { session.selectedRow }
+    /// ハイライトする行。`nil` ならどの行も選択表示にしない。
+    var selectedRow: Int? { session.highlightedRow }
     var rows: [CandidateRow] { session.rows }
     var isPresented: Bool { session.isVisible && !session.candidates.isEmpty }
 

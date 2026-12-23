@@ -2,7 +2,8 @@ import AppKit
 
 // MARK: - 確定直後の続き
 //
-// 「ありがとう」を確定した瞬間に「ございます」を marked text と候補窓に出す（続きモード）。
+// 「ありがとう」を確定した瞬間に「ございます」を候補窓に出す（続きモード）。Tab・↓ で選ぶまでは marked text に出さず、
+// 他のキーは続きが無いときと同じに扱う。選ぶと marked text に出て、通常の候補の明示選択と同じになる。
 // 続きを打ち始めたら続きモードは終わり、`continuations` に残した続きが通常の候補列に混ざる。
 // 効くのは確定直後の 1 語だけ。
 
@@ -23,7 +24,7 @@ extension InputHandler {
         return .show(rows: rows, fixedEnd: 0)
     }
 
-    /// 続きモードのキー処理。`nil` のときは続きを消し終えているので、呼び出し側が通常のキーとして処理する。
+    /// 続きモードのキー処理。`nil` のときは続きモードを終えているので、呼び出し側が通常のキーとして処理する。
     mutating func handleContinuationModeKey(
         keyCode: UInt16,
         characters: String?,
@@ -32,39 +33,47 @@ extension InputHandler {
         client: TextInputClient
     ) -> (consumed: Bool, candidateAction: CandidateAction)? {
         let shift = modifiers.contains(.shift)
-        if modifiers.intersection([.command, .control, .option]).isEmpty {
+        let isPlain = modifiers.intersection([.command, .control, .option]).isEmpty
+
+        guard candidateSession.isExplicitlySelected else {
+            if isPlain, !shift, keyCode == KeyCode.tab || keyCode == KeyCode.downArrow { return (true, .selectNext) }
+            candidateSession.reset()
+            if Self.typesCharacter(keyCode: keyCode, characters: characters, modifiers: modifiers) {
+                pendingContinuationOutcome?.awaitsFirstKana = true
+            } else {
+                recordContinuationOutcome(isPlain && keyCode == KeyCode.enter ? .ignoredEnter : .passedThrough)
+            }
+            return nil
+        }
+
+        if isPlain {
             switch keyCode {
             case KeyCode.tab where shift, KeyCode.upArrow:
                 return (true, .selectPrev)
             case KeyCode.tab, KeyCode.downArrow:
                 return (true, .selectNext)
-            case KeyCode.enter where !shift:
-                if let selected = continuation(text: candidateSession.selectedText) {
-                    commitContinuation(selected, client: client)
-                }
-                recordContinuationOutcome(candidateSession.selectedRow == 0 ? .accepted : .acceptedOther)
-                return (true, .dismiss)
-            case KeyCode.escape:
+            case _ where isBackspace || keyCode == KeyCode.escape:
                 recordContinuationOutcome(.dismissed)
                 continuations = []
                 return (true, .dismiss)
             default:
-                if isBackspace {
-                    recordContinuationOutcome(.dismissed)
-                    continuations = []
-                    return (true, .dismiss)
-                }
+                break
             }
         }
-        // 先に消しておく。残したまま次のキーを処理すると、左文脈の取得が続きの文字まで本文として読む。
-        candidateSession.reset()
-        syncMarkedText(client: client)
-        if Self.typesCharacter(keyCode: keyCode, characters: characters, modifiers: modifiers) {
-            pendingContinuationOutcome?.awaitsFirstKana = true
-        } else {
-            recordContinuationOutcome(.passedThrough)
-        }
+        confirmSelectedContinuation(client: client)
+        if isPlain, !shift, keyCode == KeyCode.enter { return (true, .dismiss) }
+        // このあと別のキーを処理するので、次の Backspace は確定の取り消しではない。
+        lastConfirmedContext = nil
         return nil
+    }
+
+    /// 選んだ続きを確定し、続きモードを終える。選んでいなければ何もしない。
+    mutating func confirmSelectedContinuation(client: TextInputClient) {
+        guard candidateSession.isContinuationMode,
+              let selected = continuation(text: candidateSession.selectedText) else { return }
+        recordContinuationOutcome(candidateSession.selectedRow == 0 ? .accepted : .acceptedOther)
+        commitContinuation(selected, client: client)
+        candidateSession.reset()
     }
 
     // MARK: 結末の記録

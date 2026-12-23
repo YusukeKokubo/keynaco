@@ -14,9 +14,9 @@ struct CandidateRowSnapshot: Equatable {
 /// `refreshInPlace` の差分判定用スナップショット。
 struct CandidatePanelSnapshot: Equatable {
     let rows: [CandidateRowSnapshot]
-    let selectedRow: Int
+    let selectedRow: Int?
 
-    init(rows: [CandidateRowSnapshot], selectedRow: Int) {
+    init(rows: [CandidateRowSnapshot], selectedRow: Int?) {
         self.rows = rows
         self.selectedRow = selectedRow
     }

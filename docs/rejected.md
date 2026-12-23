@@ -4,6 +4,16 @@
 
 ---
 
+## S-2 確定直後の続きを、先頭を選択済みで出す（2026-12-23 変更）
+
+**概要**: 「ありがとう」を確定した瞬間に、続きの「ございます」を marked text に出し、そのまま Enter で確定できるようにした。打鍵は一番減る。
+
+**やめた理由**: 改行や送信のつもりの Enter で、頼んでいない続きが入る。普段使いの IME で 1 日使った結末のログでは、出した 35 回のうち続きを確定したのは 6 回（17%、誤って確定した分を含む）で、別の文字や句読点を打ったのが 20 回（57%）、Escape・Backspace で消したのが 5 回（14%）だった。
+
+**現在の形**: 候補窓には出すが、Tab・↓ で選ぶまでどの行も選択中にせず、marked text にも出さない。選ばなければ、ほかのキーは続きが無いときと同じに動く（`InputHandler+Continuation.swift`）。
+
+---
+
 ## P-7 AzooKey 辞書セクション内 lcid 安定ソート（2026-06-19 削除）
 
 **概要**: AzooKey が返した候補配列を `LcidRank`（properNoun < noun < adjective < verb < unknown < particle < auxiliary）で安定ソートし直す実装。`InputHandler+Candidates.swift` の `sortAzooKeyCandidates` / `sortAzooKeyCandidatesByLcidRank` と、表示候補テキスト → 代表 lcid を返す `AzooKeyConverter.primaryLcidByText` が中核。導入時の意図は「Zenzai OFF や文脈なしでも、助詞より名詞、動詞より固有名詞を上に並べる」整序保険。

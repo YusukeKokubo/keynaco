@@ -2,31 +2,36 @@ import Foundation
 
 /// 確定直後に出した続き 1 回分の結末。
 public enum ContinuationOutcome: String, Sendable, CaseIterable {
-    /// 一番上の続きをそのまま Enter で確定した。
+    /// Tab・↓ で一番上の続きを選んで確定した。
     case accepted
-    /// Tab・↑↓ で選び直した続きを Enter で確定した。
+    /// 2 番目以降の続きを選んで確定した。
     case acceptedOther = "accepted_other"
-    /// Escape・Backspace で消した。
+    /// 選んだあと、Escape・Backspace で消した。
     case dismissed
-    /// 続きの読みに合う文字を打った。
+    /// 選ばずに、続きの読みに合う文字を打った。
     case typedMatch = "typed_match"
-    /// それ以外の文字や句読点を打った。
+    /// 選ばずに、それ以外の文字や句読点を打った。
     case typedOther = "typed_other"
-    /// 続きを消してキーをアプリやモード切替へ渡した（Shift+Enter・Space・Cmd 系・英数・←→ など）。
+    /// 選ばずに Enter（Shift+Enter を含む）を押した。
+    case ignoredEnter = "ignored_enter"
+    /// 選ばずに、ほかのキー（Space・Backspace・Cmd 系・英数・↑←→ など）を押した。
     case passedThrough = "passed_through"
-    /// フォーカス移動・入力ソース切替で消えた。
+    /// 選ばないまま、フォーカス移動・入力ソース切替で消えた。
     case focusLost = "focus_lost"
 }
 
 /// `continuation_log.jsonl` の 1 行。打った文字・読み・続きの表記は持たない。
 public struct ContinuationRecord: Sendable, Equatable {
+    /// 1（項目なし）は、確定した瞬間に先頭を選択済みで出していた版。結末の意味が違うので混ぜて数えない。
+    static let format = 2
+
     public let ts: Int
     public let outcome: ContinuationOutcome
     /// 出していた続きの数。
     public let shownCount: Int
 
     public func asDictionary() -> [String: Any] {
-        ["ts": ts, "outcome": outcome.rawValue, "shown_count": shownCount]
+        ["format": Self.format, "ts": ts, "outcome": outcome.rawValue, "shown_count": shownCount]
     }
 }
 

@@ -209,7 +209,7 @@ final class CandidateWindow: NSPanel {
             }
             self.model = model
             syncTableSelection()
-            tableView.scrollRowToVisible(model.selectedRow)
+            tableView.scrollRowToVisible(model.selectedRow ?? 0)
             resizeIfCountChanged(newModel: model, oldCount: oldCount)
         case .present(let rect):
             guard model.isPresented else {
@@ -242,7 +242,7 @@ final class CandidateWindow: NSPanel {
 
     private func syncTableSelection() {
         guard let model else { return }
-        tableView.selectRowIndexes(IndexSet(integer: model.selectedRow), byExtendingSelection: false)
+        tableView.selectRowIndexes(model.selectedRow.map { IndexSet(integer: $0) } ?? IndexSet(), byExtendingSelection: false)
     }
 
     private func preferredHeight(for model: CandidatePanelModel) -> CGFloat {
@@ -296,7 +296,7 @@ final class CandidateWindow: NSPanel {
         guard let model else { return }
         let rowHeight = tableView.rowHeight + tableView.intercellSpacing.height
         let maxVisibleRows = 8
-        let scrollRow = model.candidates.count <= maxVisibleRows ? 0 : model.selectedRow
+        let scrollRow = model.candidates.count <= maxVisibleRows ? 0 : model.selectedRow ?? 0
         let scrollPoint = NSPoint(x: 0, y: CGFloat(scrollRow) * rowHeight)
         scrollView.contentView.scroll(to: scrollPoint)
         scrollView.reflectScrolledClipView(scrollView.contentView)

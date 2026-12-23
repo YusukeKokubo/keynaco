@@ -9,8 +9,8 @@ Instruments によるプロファイリングは IME では実用的でない（
 | `latency_log.jsonl` | 変換レイテンシ・キャッシュヒット率（セッション単位）。このスキルの主な分析対象 |
 | `input_log.jsonl` | 確定ごとの入力品質（`key_count`・`bs_count`・`composition_ms`・`was_explicit`）。バッファ 10 件 or `deactivateServer` でフラッシュ |
 | `divergence_log.jsonl` | Zenzai が推した Z1 と実確定が食い違ったケースだけ 1 行記録。`was_explicit=false` なら自動表示中の素通り事故、`true` なら Z1 精度の改善余地（カタカナ偏向など）。バッファ 10 件 or `deactivateServer` でフラッシュ |
-| `continuation_log.jsonl` | 確定直後に出した続きの結末。出すたびに 1 行（`outcome`・`shown_count`）。打った文字・読み・続きの表記は入れない。集計は `scripts/analyze_continuation.py`。バッファ 10 件 or `deactivateServer` でフラッシュ |
+| `continuation_log.jsonl` | 確定直後に出した続きの結末。出すたびに 1 行（`format`・`outcome`・`shown_count`）。打った文字・読み・続きの表記は入れない。集計は `scripts/analyze_continuation.py`。バッファ 10 件 or `deactivateServer` でフラッシュ |
 
-`outcome` の値: `accepted`（一番上を Enter）/ `accepted_other`（選び直して Enter）/ `dismissed`（Escape・Backspace）/ `typed_match`（続きの読みに合う文字）/ `typed_other`（それ以外の文字・句読点）/ `passed_through`（Shift+Enter・Space・Cmd 系・英数・←→ など）/ `focus_lost`。`typed_*` は最初のかなが決まるか組成が終わった時点で記録する。
+`outcome` の値: `accepted`（Tab・↓ で一番上を選んで確定）/ `accepted_other`（2 番目以降を選んで確定）/ `dismissed`（選んだあと Escape・Backspace）/ `typed_match`（選ばずに、続きの読みに合う文字）/ `typed_other`（選ばずに、それ以外の文字・句読点）/ `ignored_enter`（選ばずに Enter）/ `passed_through`（選ばずに、ほかのキー）/ `focus_lost`（選ばないままフォーカス移動）。`typed_*` は最初のかなが決まるか組成が終わった時点で記録する。`format` が無い行は、確定した瞬間に先頭を選択済みで出していた版（2026-12-22）のもので、結末の意味が違うので混ぜて数えない。
 
 バッファのフラッシュ条件があるため、直近の打鍵が反映されとらんことがある。サンプル数が足りんときは `deactivateServer` を経由させる（入力ソースを切り替える）か、しばらく打ってから読み直す。
