@@ -11,6 +11,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
     private var statusMenu: NSMenu?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // xcodebuild test はこのアプリを普段使いの IME と同じ Bundle ID で起動する。IMKServer を作ると
+        // macOS に登録済みの接続先がテスト用プロセスで上書きされ、テスト終了後に起動したアプリから入力できなくなる。
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+
         TISRegisterInputSource(Bundle.main.bundleURL as CFURL)
 
         guard
