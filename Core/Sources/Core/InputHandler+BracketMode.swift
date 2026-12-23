@@ -58,7 +58,7 @@ public extension InputHandler {
             return (true, .dismiss)
 
         case KeyCode.enter:
-            client.insertText(selectedText)
+            commit(.direct(selectedText), client: client)
             return (true, .dismiss)
 
         case KeyCode.tab where modifiers.contains(.shift), KeyCode.upArrow:
@@ -70,7 +70,7 @@ public extension InputHandler {
         default:
             // 括弧を確定して通常入力へ。パネルを閉じてから委譲する。
             candidateSession.reset()
-            client.insertText(selectedText)
+            commit(.direct(selectedText), client: client)
             return handleNormalInput(keyCode: keyCode, characters: characters, baseCharacters: baseCharacters,
                                       modifiers: modifiers, wasExplicitlySelected: false,
                                       candidate: .hidden, client: client)

@@ -400,7 +400,7 @@ send({"type_string": "houkoku", "then": "space"})
 send({"key": "enter", "fields": ["sessionTextBuffer"]})
 send({"type_string": "。"})  # 句点は直挿入。組成なし Enter は buffer をクリアするので送らない
 r = send({"state": True, "fields": ["sessionTextBuffer", "committedHistory"]})
-assert r["sessionTextBuffer"] == "報告書"  # houkoku 確定が「報告書」の場合
+assert r["sessionTextBuffer"] == "報告書。"  # houkoku 確定が「報告書」の場合
 assert r["committedHistory"] == []  # 文末で history はクリア、buffer は残る
 ```
 

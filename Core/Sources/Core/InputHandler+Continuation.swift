@@ -72,7 +72,7 @@ extension InputHandler {
         guard candidateSession.isContinuationMode,
               let selected = continuation(text: candidateSession.selectedText) else { return }
         recordContinuationOutcome(candidateSession.selectedRow == 0 ? .accepted : .acceptedOther)
-        commitContinuation(selected, client: client)
+        commit(.continuation(selected), client: client)
         candidateSession.reset()
     }
 
@@ -113,20 +113,6 @@ extension InputHandler {
               keyCode != KeyCode.space, keyCode != KeyCode.eisu, keyCode != KeyCode.kana,
               let scalar = characters?.unicodeScalars.first else { return false }
         return scalar.value > 0x20 && scalar.value != 0x7F && !(0xF700...0xF8FF).contains(scalar.value)
-    }
-
-    /// 続きを確定する。学習は元の語に付け、「ございます」だけの行や途中の読みの行を作らない。
-    mutating func commitContinuation(_ continuation: Continuation, client: TextInputClient) {
-        db.recordPrefixes(reading: continuation.wholeReading, output: continuation.wholeText)
-        commitText(text: continuation.text, client: client)
-        lastConfirmedContext = LastConfirmedContext(
-            input: continuation.wholeReading, output: continuation.wholeText
-        )
-        if !effects.commits.isEmpty {
-            effects.commits[effects.commits.count - 1] = CommittedWord(
-                output: continuation.wholeText, reading: continuation.wholeReading
-            )
-        }
     }
 
     func continuation(text: String?) -> Continuation? {

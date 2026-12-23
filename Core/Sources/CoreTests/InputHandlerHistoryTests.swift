@@ -413,7 +413,7 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
 
     func testCommittedHistoryCapAt5() {
         for i in 0..<6 {
-            handler.commitText(text: "word\(i)", client: client)
+            handler.commit(.direct("word\(i)"), client: client)
         }
         XCTAssertEqual(handler.committedHistory.last, "word5")
         XCTAssertFalse(handler.committedHistory.contains("word0"))
@@ -421,26 +421,26 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
     }
 
     func testSentenceTerminatorClearsHistory() {
-        handler.commitText(text: "日本語", client: client)
-        handler.commitText(text: "。", client: client)
+        handler.commit(.direct("日本語"), client: client)
+        handler.commit(.direct("。"), client: client)
         XCTAssertTrue(handler.committedHistory.isEmpty)
     }
 
     func testSentenceTerminatorClearsCommittedOutputs() {
-        handler.commitText(text: "昨日", client: client)
-        handler.commitText(text: "東京", client: client)
+        handler.commit(.direct("昨日"), client: client)
+        handler.commit(.direct("東京"), client: client)
         XCTAssertEqual(handler.committedHistory.last, "東京")
         XCTAssertEqual(handler.committedHistory.count, 2)
 
-        handler.commitText(text: "。", client: client)
+        handler.commit(.direct("。"), client: client)
         XCTAssertTrue(handler.committedHistory.isEmpty)
         XCTAssertNil(handler.committedHistory.last)
     }
 
     func testSentenceTerminatorPreventsCrossSentenceContext() {
-        handler.commitText(text: "東京", client: client)
-        handler.commitText(text: "。", client: client)
-        handler.commitText(text: "大阪", client: client)
+        handler.commit(.direct("東京"), client: client)
+        handler.commit(.direct("。"), client: client)
+        handler.commit(.direct("大阪"), client: client)
         XCTAssertEqual(handler.committedHistory.last, "大阪")
         XCTAssertEqual(handler.committedHistory, ["大阪"])
     }
@@ -448,35 +448,35 @@ final class InputHandlerHistoryTests: InputHandlerTestCase {
     // MARK: - sessionTextBuffer
 
     func testSessionTextBufferNotResetBySentenceTerminator() {
-        handler.commitText(text: "報告", client: client)
-        handler.commitText(text: "。", client: client)
+        handler.commit(.direct("報告"), client: client)
+        handler.commit(.direct("。"), client: client)
         XCTAssertTrue(handler.committedHistory.isEmpty)
         XCTAssertEqual(handler.sessionTextBuffer, "報告。")
     }
 
     func testSessionTextBufferTruncatesAt50() {
         let long = String(repeating: "あ", count: 40)
-        handler.commitText(text: long, client: client)
-        handler.commitText(text: String(repeating: "い", count: 20), client: client)
+        handler.commit(.direct(long), client: client)
+        handler.commit(.direct(String(repeating: "い", count: 20)), client: client)
         XCTAssertEqual(handler.sessionTextBuffer.count, 50)
         XCTAssertTrue(handler.sessionTextBuffer.hasSuffix("い"))
     }
 
     func testSessionTextBufferSkipsReadingPunctuations() {
-        handler.commitText(text: "東京", client: client)
-        handler.commitText(text: "、", client: client)
+        handler.commit(.direct("東京"), client: client)
+        handler.commit(.direct("、"), client: client)
         XCTAssertEqual(handler.sessionTextBuffer, "東京")
     }
 
     func testSessionTextBufferClearedOnAsciiEnter() {
-        handler.commitText(text: "word", client: client)
+        handler.commit(.direct("word"), client: client)
         handler.isAsciiMode = true
         press(keyCode: 36)
         XCTAssertEqual(handler.sessionTextBuffer, "")
     }
 
     func testSessionTextBufferClearedOnBareEnter() {
-        handler.commitText(text: "報告", client: client)
+        handler.commit(.direct("報告"), client: client)
         press(keyCode: 36)
         XCTAssertEqual(handler.sessionTextBuffer, "")
     }

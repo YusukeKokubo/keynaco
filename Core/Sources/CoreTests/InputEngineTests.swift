@@ -119,6 +119,39 @@ final class InputEngineTests: XCTestCase {
         XCTAssertNil(engine.handler.effects.sessionRecord)
     }
 
+    /// 打鍵中に自動で出た候補は選んでいないので、欄を移っても入力欄に見えている読みのまま確定する。
+    func testCommitForDeactivationKeepsReadingWhenCandidateIsNotSelected() async {
+        let engine = makeEngine()
+        type(engine, "kanzi")
+        _ = await engine.scheduler.waitUntilIdle(timeoutNanoseconds: 1_000_000_000)
+        XCTAssertEqual(engine.handler.candidateSession.panelInteraction, .passive)
+        XCTAssertNotEqual(engine.handler.candidateSession.selectedText, "かんじ")
+
+        let shown = client.markedText
+        let effects = engine.commitForDeactivation(client: client)
+
+        XCTAssertEqual(shown, "かんじ")
+        XCTAssertEqual(client.inserted, [shown])
+        XCTAssertEqual(effects?.sessionRecord?.committed, "かんじ")
+        XCTAssertNil(effects?.sessionRecord?.candidateDepth)
+        XCTAssertEqual(historyCount(engine, reading: "かんじ", output: "かんじ"), 1)
+    }
+
+    func testCommitForDeactivationKeepsExplicitlySelectedCandidate() async {
+        let engine = makeEngine()
+        type(engine, "kanzi")
+        _ = await engine.scheduler.waitUntilIdle(timeoutNanoseconds: 1_000_000_000)
+        _ = press(engine, KeyCode.space)
+        XCTAssertEqual(engine.handler.candidateSession.panelInteraction, .explicit)
+
+        let shown = client.markedText
+        let effects = engine.commitForDeactivation(client: client)
+
+        XCTAssertNotEqual(shown, "かんじ")
+        XCTAssertEqual(client.inserted, [shown])
+        XCTAssertEqual(effects?.sessionRecord?.wasExplicit, true)
+    }
+
     /// 確定 → 別の欄へ移動 → 戻って最初の Backspace は、確定の取り消しではないので学習回数を減らさない。
     func testBackspaceAfterReactivationDoesNotPenalizePreviousCommit() {
         let engine = makeEngine()

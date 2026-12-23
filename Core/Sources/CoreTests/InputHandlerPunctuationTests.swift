@@ -451,4 +451,79 @@ final class InputHandlerPunctuationTests: InputHandlerTestCase {
             XCTFail(".dismiss を返すはず: \(result.candidateAction)"); return
         }
     }
+
+    // MARK: - 組成なしで確定した記号と左文脈
+
+    private func commitKa() {
+        typeRomaji("ka")
+        press(keyCode: KeyCode.f6)
+        XCTAssertEqual(handler.sessionTextBuffer, "か")
+        XCTAssertEqual(handler.committedHistory, ["か"])
+        handler.effects = InputEffects()
+    }
+
+    /// 記号を確定する経路（括弧モードの Enter・次の文字・英数キー、全角文字の直接入力）のどれでも、
+    /// 文末記号は左文脈に残り、文の区切りになる。
+    func testSentenceTerminatorWithoutCompositionJoinsSessionBufferOnEveryPath() {
+        let paths: [(name: String, commit: (InputHandlerPunctuationTests) -> Void)] = [
+            ("Enter", { $0.type(chars: "."); $0.press(keyCode: KeyCode.enter) }),
+            ("次の文字", { $0.type(chars: "."); $0.type(chars: "k") }),
+            ("英数キー", { $0.type(chars: "."); $0.press(keyCode: KeyCode.eisu) }),
+            ("直接入力", { $0.type(chars: "。") }),
+        ]
+        for path in paths {
+            setUp()
+            commitKa()
+            path.commit(self)
+            XCTAssertEqual(client.inserted, ["か", "。"], path.name)
+            XCTAssertEqual(handler.sessionTextBuffer, "か。", path.name)
+            XCTAssertEqual(handler.committedHistory, [], path.name)
+            XCTAssertTrue(handler.leftContextIMKCache.isInvalidated, path.name)
+            XCTAssertNil(handler.lastConfirmedContext, path.name)
+            XCTAssertEqual(handler.effects.commits, [], path.name)
+            XCTAssertNil(handler.effects.sessionRecord, path.name)
+        }
+    }
+
+    func testZSequenceSymbolJoinsSessionBuffer() {
+        commitKa()
+        typeRomaji("z")
+        type(chars: "-")
+        XCTAssertEqual(client.inserted, ["か", "〜"])
+        XCTAssertEqual(handler.sessionTextBuffer, "か〜")
+        typeRomaji("z")
+        press(keyCode: KeyCode.rightArrow)
+        XCTAssertEqual(handler.sessionTextBuffer, "か〜→")
+        XCTAssertNil(handler.lastConfirmedContext)
+        XCTAssertEqual(handler.effects.commits, [])
+    }
+
+    func testReadingPunctuationWithoutCompositionStaysOutOfSessionBuffer() {
+        commitKa()
+        type(chars: ",")
+        press(keyCode: KeyCode.enter)
+        typeRomaji("z")
+        type(chars: ".")
+        XCTAssertEqual(client.inserted, ["か", "、", "…"])
+        XCTAssertEqual(handler.sessionTextBuffer, "か")
+        XCTAssertEqual(handler.committedHistory, ["か"])
+    }
+
+    func testBackspaceAfterSymbolDoesNotPenalizePreviousWord() {
+        typeRomaji("kanzi")
+        press(keyCode: KeyCode.f7)
+        type(chars: ".")
+        press(keyCode: KeyCode.enter)
+        press(keyCode: KeyCode.backspace)
+        XCTAssertFalse(handler.effects.penalized)
+        XCTAssertTrue(handler.db.fetchAllHistory().contains { $0.input == "かんじ" && $0.output == "カンジ" })
+    }
+
+    func testAsciiModeDirectInputStaysOutOfSessionBuffer() {
+        commitKa()
+        press(keyCode: KeyCode.eisu)
+        type(chars: "a")
+        XCTAssertEqual(client.inserted, ["か", "a"])
+        XCTAssertEqual(handler.sessionTextBuffer, "か")
+    }
 }

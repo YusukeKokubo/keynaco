@@ -10,6 +10,7 @@ public struct LastConfirmedContext: Equatable {
 ///
 /// 機能ごとの実装は extension で別ファイルに分散している：
 /// - `InputHandler+KeyDispatch.swift`    ：`handle()` ルーティング
+/// - `InputHandler+Commit.swift`         ：確定（学習・送出・文脈・続き・記録）
 /// - `InputHandler+NormalInput.swift`    ：ローマ字・記号・z シーケンス入力
 /// - `InputHandler+CandidateInput.swift` ：候補表示中のキー処理
 /// - `InputHandler+Candidates.swift`     ：候補リスト構築
@@ -67,7 +68,7 @@ public struct InputHandler {
     /// 確定直後の Backspace を「誤変換の訂正」として扱うために保持する直前 1 件の学習キー。
     /// 不変条件: Backspace 以外のキー入力・ペナルティ実行後は `nil`。
     public var lastConfirmedContext: LastConfirmedContext? = nil
-    /// 直前の確定の読み（`commitText` 時の `finalizedText`）。
+    /// 直前の確定の読み（`commit` 時の `finalizedText`）。
     public var lastCommittedReading: String? = nil
     /// 現在変換セッションの打鍵蓄積。セッション終了（確定/Escape）でリセット。
     public var sessionTracker = InputSessionTracker()
@@ -83,7 +84,7 @@ public struct InputHandler {
     /// | **`.empty` に遷移** | `LeftContextSource.applyPostKeyDown` |
     public var leftContextIMKCache = LeftContextIMKCache()
     public var committedHistory: [String] = []
-    /// Zenzai 左文脈用。確定語ごとに加算（上限 50 字）。`leftContext.sessionBuffer` の素材 — 詳細は `LeftContextSource` MARK。
+    /// Zenzai 左文脈用。確定した語と記号を加算（上限 50 字。読点等と ASCII モードの英字は入れない）。`leftContext.sessionBuffer` の素材 — 詳細は `LeftContextSource` MARK。
     public var sessionTextBuffer: String = ""
     public mutating func pushCommitted(_ text: String) {
         if InputHandler.sentenceTerminators.contains(text) {
@@ -123,152 +124,21 @@ public struct InputHandler {
 
     // MARK: - 公開インターフェース（`handle` は InputHandler+KeyDispatch.swift）
 
-    /// 未確定テキストを確定する。candidate に明示的な選択がある場合はそちらを確定する。
+    /// 未確定テキストを確定する。`candidate` が表示中ならその選択行を（passive でも）、非表示なら読みを確定する。
     public mutating func commitComposition(client: TextInputClient, candidate: CandidateContext = .hidden) {
         guard state.isComposing else { return }
-        azooKeyConverter.latencyStats.recordConfirmation(selectionDepth: candidate.isVisible ? candidate.selectedRow : nil)
-        let inputKey = state.finalizedText
-        let normalizedInput = inputKey.allSatisfy({ $0.isASCII }) ? inputKey.lowercased() : inputKey
-        // commitText が lastCommittedReading を更新するため先に退避する
-        let prevReadingForReTyped = lastCommittedReading
-        let committedText: String
-        var nextContinuations: [Continuation] = []
         if candidate.isVisible, let selected = candidate.selectedText {
-            // 数字・日時は読みから毎回作る候補なので学習しない。行の source は dedup で履歴や AzooKey に
-            // 上書きされうるので作り直し照合もする。作り直しは表示後に分が変わると外れるので source も見る。
-            let source = candidate.rows.indices.contains(candidate.selectedRow) ? candidate.rows[candidate.selectedRow].source : nil
-            if case .continuation(let isExact) = source, let continuation = continuation(text: selected) {
-                // 読みを最後まで打ったときだけ、続きの部分も単独の語として学習する。
-                if isExact { db.recordPrefixes(reading: continuation.reading, output: selected) }
-                commitContinuation(continuation, client: client)
-            } else {
-                let isGenerated = source == .number || source == .dateTime
-                    || Self.generateDateTimeCandidates(for: normalizedInput).contains(selected)
-                    || Self.generateNumberCandidates(for: normalizedInput).contains(selected)
-                if !isGenerated && !Self.isPunctuation(selected) {
-                    let reading = resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: selected)
-                    // 学習の書き込みを待たずに済むよう、記録より先に引く。
-                    nextContinuations = db.fetchContinuations(reading: reading, output: selected)
-                    db.recordPrefixes(
-                        reading: reading,
-                        output: selected,
-                        trimTrailingParticle: candidate.selectedShouldTrimTrailingJoshi
-                    )
-                }
-                let conv = azooKeyConverter; let r = inputKey; let t = selected
-                Task.detached(priority: .utility) { conv.commit(reading: r, text: t) }
-                commitText(text: selected, skipHistory: isGenerated, client: client)
-            }
-            committedText = selected
+            commit(.candidate(candidate, text: selected), client: client)
         } else {
-            if !Self.isPunctuation(inputKey) {
-                nextContinuations = db.fetchContinuations(reading: normalizedInput, output: inputKey)
-                db.recordPrefixes(reading: normalizedInput, output: inputKey)
-            }
-            commitText(text: inputKey, client: client)
-            committedText = inputKey
+            commit(.reading, client: client)
         }
-        continuations = nextContinuations
-        let nowMs = Int(Date().timeIntervalSince1970 * 1000)
-        var anomaly: [String] = []
-        if sessionTracker.scrollCount >= 4 { anomaly.append("deep_scroll") }
-        if !inputKey.isEmpty, inputKey == prevReadingForReTyped { anomaly.append("re_typed") }
-        // ユーザーが ↓↑ / Space で row N に動かしたのに、確定時の selectedRow が N より小さいと
-        // 巻き戻り（async fetch の `.show` で row 0 にリセットされた等）が起きている。
-        if candidate.isVisible, candidate.selectedRow < sessionTracker.maxObservedSelectedRow {
-            anomaly.append("row_snapped_back")
-        }
-        effects.sessionRecord = sessionTracker.makeSessionRecord(
-            ts: nowMs,
-            reading: inputKey,
-            committed: committedText,
-            candidateDepth: candidate.isVisible ? candidate.selectedRow : nil,
-            wasExplicit: candidate.isExplicitlySelected,
-            anomaly: anomaly
-        )
-        recordCandidateDivergenceIfAny(
-            reading: inputKey,
-            committedText: committedText,
-            wasExplicit: candidate.isExplicitlySelected,
-            nowMs: nowMs
-        )
-        sessionTracker.reset()
-        localSourcesCache = nil
     }
 
-    /// Zenzai が推した Z1（`candidateSession.azooKeyApiOrder.first`）と実確定が違うときだけ 1 件残す。
-    /// Zenzai 無効 / 文脈なし時（`azooKeyApiOrder` 空）と、句読点・数字・日時の確定は対象外。
-    private mutating func recordCandidateDivergenceIfAny(
-        reading: String,
-        committedText: String,
-        wasExplicit: Bool,
-        nowMs: Int
-    ) {
-        let apiOrder = candidateSession.azooKeyApiOrder
-        guard let z1 = apiOrder.first, z1 != committedText else { return }
-        guard !Self.isPunctuation(committedText) else { return }
-        let candidatesTop = Array(candidateSession.candidates.prefix(8))
-        let row = candidateSession.selectedRow
-        let confirmedSource: String
-        if candidateSession.rows.indices.contains(row), let source = candidateSession.rows[row].source {
-            confirmedSource = CandidateRowMetadata.divergenceConfirmedSource(for: source)
-        } else {
-            confirmedSource = "dict"
-        }
-        #if DEBUG
-        let scoredSources = lastCandidateBuildDiagnostics?.scoredSources
-        #else
-        let scoredSources: [String]? = nil
-        #endif
-        effects.divergenceRecord = CandidateDivergenceRecord(
-            ts: nowMs,
-            reading: reading,
-            z1: z1,
-            confirmed: committedText,
-            selectedRow: row,
-            wasExplicit: wasExplicit,
-            candidates: candidatesTop,
-            leftContext: leftContext.azooKeyValue,
-            confirmedSource: confirmedSource,
-            scoredSources: scoredSources
-        )
-    }
-
-    /// prefix-focus で短い読みで確定した場合に canonical reading（AzooKey のキャッシュ ruby）を返す。
-    /// `userReading` が canonical の前方一致になっているときのみ置き換える。
-    func resolvedHistoryReading(userReading: String, inputKey: String, output: String) -> String {
-        guard let canonical = azooKeyConverter.canonicalReading(for: inputKey, text: output),
-              DatabaseManager.isReadingPrefix(userReading, of: canonical) else {
-            return userReading
-        }
-        return canonical
-    }
-
-    // MARK: - 共通ヘルパー（extension からも参照される）
-
-    public mutating func commitText(
-        text: String,
-        skipHistory: Bool = false,
-        client: TextInputClient
-    ) {
-        if state.isComposing && !skipHistory && !Self.isPunctuation(text),
-           committedHistory.last != nil {
-            lastCommittedReading = state.finalizedText
-        }
-        lastConfirmedContext = LastConfirmedContext(
-            input: state.finalizedText,
-            output: text
-        )
-        if !text.isEmpty {
-            effects.commits.append(CommittedWord(output: text, reading: state.finalizedText))
-        }
-        pushCommitted(text)
-        appendToSessionBuffer(text)
-        invalidateMarkedTextSyncCache()
-        client.insertText(text)
-        state = CompositionState()
-        localSourcesCache = nil
-        continuations = []
+    /// 入力欄に見えているものを確定する（英数キー・フォーカス移動）。明示的に選んだ候補はその候補、
+    /// 打鍵中に自動で出た（passive）候補は読みのまま。Enter は passive でも先頭の候補を確定するので、ここは通らない。
+    mutating func commitShownText(client: TextInputClient) {
+        let candidate = candidateSession.makeContext()
+        commitComposition(client: client, candidate: candidate.panelInteraction == .explicit ? candidate : .hidden)
     }
 
     /// F6–F10 の変換確定。composingText が空なら false を返す。
@@ -285,10 +155,7 @@ public struct InputHandler {
         case KeyCode.f10: text = RomajiConverter.hiraganaToRomaji(hiragana)
         default: return false
         }
-        let nextContinuations = db.fetchContinuations(reading: hiragana, output: text)
-        db.recordPrefixes(reading: hiragana, output: text)
-        commitText(text: text, client: client)
-        continuations = nextContinuations
+        commit(.converted(text), client: client)
         return true
     }
 
@@ -308,12 +175,12 @@ public struct InputHandler {
 
     /// 組成中に履歴・辞書を書き換えた直後（Shift+Delete / 候補 UI 削除等）に呼ぶ。
     /// 同読みのリビルドが `localSourcesCache` の古いローカルソースを再利用して、
-    /// 削除済み候補が復活するのを防ぐ（確定時は `commitComposition` 等が破棄する）。
+    /// 削除済み候補が復活するのを防ぐ（確定時は `commit` が破棄する）。
     public mutating func invalidateLocalSourcesCache() {
         localSourcesCache = nil
     }
 
-    /// `commitText` 後など、次の `syncMarkedText` で dedup しないようキャッシュを破棄する。
+    /// `commit` 後など、次の `syncMarkedText` で dedup しないようキャッシュを破棄する。
     public mutating func invalidateMarkedTextSyncCache() {
         lastSyncedMarkedText = nil
         lastSyncedMarkedSelection = nil

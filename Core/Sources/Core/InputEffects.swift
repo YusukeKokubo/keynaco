@@ -11,7 +11,7 @@ public struct InputEffects: Sendable {
     public var continuationRecords: [ContinuationRecord] = []
     /// 確定直後の Backspace で `penalizeAll` を走らせた。ホストは前のセッション記録に反映する。
     public var penalized = false
-    /// 確定した語と、そのときの読み（送出順）。POS 分類の入力。
+    /// 確定した語と、そのときの読み（送出順）。POS 分類の入力。組成なしの記号は入らない。
     public var commits: [CommittedWord] = []
 
     public init() {}
@@ -19,6 +19,6 @@ public struct InputEffects: Sendable {
 
 public struct CommittedWord: Sendable, Equatable {
     public let output: String
-    /// 確定時の `finalizedText`。組成なしの確定（記号など）では空。
+    /// 確定時の `finalizedText`。続きの確定では元の語の読み。
     public let reading: String
 }

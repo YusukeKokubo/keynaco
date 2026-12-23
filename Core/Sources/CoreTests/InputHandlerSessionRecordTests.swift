@@ -55,4 +55,34 @@ final class InputHandlerSessionRecordTests: InputHandlerTestCase {
         XCTAssertNotNil(handler.effects.sessionRecord)
         // 次のキーで新しいセッションが始まったとき sessionTracker がリセットされる（effects.sessionRecord は InputController 側で消費）
     }
+
+    // MARK: - F6–F10 経路
+
+    func testSessionRecordSetAfterFunctionKey() {
+        let expected: [(key: UInt16, text: String)] = [
+            (KeyCode.f6, "かんじ"), (KeyCode.f7, "カンジ"), (KeyCode.f8, "ｶﾝｼﾞ"),
+            (KeyCode.f9, "ｋａｎｊｉ"), (KeyCode.f10, "kanji"),
+        ]
+        for (key, text) in expected {
+            handler.effects = InputEffects()
+            typeRomaji("kanzi")
+            press(keyCode: key)
+            let record = handler.effects.sessionRecord
+            XCTAssertEqual(record?.reading, "かんじ")
+            XCTAssertEqual(record?.committed, client.inserted.last)
+            XCTAssertEqual(record?.committed, text)
+            XCTAssertEqual(record?.keyCount, 5, "組成を始めたキーは数えず、確定キーは数える（Enter と同じ）")
+        }
+    }
+
+    /// 候補を選んでいても、確定するのは候補ではなく変換結果なので、候補の行も明示選択も残さない。
+    func testFunctionKeyRecordIgnoresSelectedCandidate() {
+        typeRomaji("kanzi")
+        press(keyCode: KeyCode.f7, candidateVisible: true, selectedRow: 2, selectedText: "漢字", isExplicitlySelected: true)
+        let record = handler.effects.sessionRecord
+        XCTAssertEqual(record?.committed, "カンジ")
+        XCTAssertNil(record?.candidateDepth)
+        XCTAssertEqual(record?.wasExplicit, false)
+        XCTAssertNil(handler.effects.divergenceRecord)
+    }
 }

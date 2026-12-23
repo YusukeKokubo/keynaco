@@ -67,7 +67,7 @@ public extension InputHandler {
     private mutating func commitZSequence(special: String, client: TextInputClient) -> (consumed: Bool, candidateAction: CandidateAction) {
         state.pendingRomaji = ""
         if state.composedHiragana.isEmpty {
-            client.insertText(special)
+            commit(.direct(special), client: client)
             return (true, .dismiss)
         }
         state.composedHiragana += special
@@ -111,8 +111,7 @@ public extension InputHandler {
     ) -> (consumed: Bool, candidateAction: CandidateAction)? {
         guard isNonAscii else { return nil }
         if !state.isComposing {
-            pushCommitted(chars)
-            client.insertText(chars)
+            commit(.direct(chars), client: client)
         } else {
             flushPendingRomaji()
             state.composedHiragana += chars

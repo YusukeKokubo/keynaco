@@ -106,4 +106,30 @@ final class InputHandlerNumberTests: XCTestCase {
         }
         XCTAssertTrue(payload.candidates.contains("１２３４"), "数値変換候補としては表示される: \(payload.candidates)")
     }
+
+    /// F6–F10 で作った数字も、候補から選んだ数字と同じく学習しない。
+    func testFunctionKeyOnDigitsIsNotRecordedInHistory() {
+        for (key, text) in [(KeyCode.f9, "１２３"), (KeyCode.f10, "123"), (KeyCode.f6, "123")] {
+            var handler = InputHandler(db: DatabaseManager(inMemory: true))
+            let client = MockTextClient()
+            for c in "123" {
+                _ = handler.handle(keyCode: 0, characters: String(c), baseCharacters: String(c),
+                                   modifiers: [], client: client)
+            }
+            _ = handler.handle(keyCode: key, characters: nil, baseCharacters: nil, modifiers: [], client: client)
+            XCTAssertEqual(client.inserted, [text])
+            XCTAssertEqual(handler.db.fetchAllHistory().map(\.output), [])
+        }
+    }
+
+    func testFunctionKeyOnWordIsStillRecordedInHistory() {
+        var handler = InputHandler(db: DatabaseManager(inMemory: true))
+        let client = MockTextClient()
+        for c in "kyou" {
+            _ = handler.handle(keyCode: 0, characters: String(c), baseCharacters: String(c),
+                               modifiers: [], client: client)
+        }
+        _ = handler.handle(keyCode: KeyCode.f7, characters: nil, baseCharacters: nil, modifiers: [], client: client)
+        XCTAssertTrue(handler.db.fetchAllHistory().contains { $0.input == "きょう" && $0.output == "キョウ" })
+    }
 }

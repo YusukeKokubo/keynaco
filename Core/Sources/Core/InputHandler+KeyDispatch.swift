@@ -114,11 +114,10 @@ extension InputHandler {
         // 英字モードに入る前に、括弧候補または組成中の読みを確定する（残すと英字が marked text を上書きする）。
         var action: CandidateAction = .none
         if isBracketMode {
-            client.insertText(candidate.selectedText ?? "")
+            commit(.direct(candidate.selectedText ?? ""), client: client)
             action = .dismiss
         } else if state.isComposing {
-            // 明示的に選んだ変換は残し、打鍵中の passive 候補は読みのまま確定する（Enter と同じ）。
-            commitComposition(client: client, candidate: candidate.panelInteraction == .explicit ? candidate : .hidden)
+            commitShownText(client: client)
             action = .dismiss
         }
         isAsciiMode = true

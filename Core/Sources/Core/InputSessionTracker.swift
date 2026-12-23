@@ -46,7 +46,7 @@ public struct InputSessionTracker {
         return endMs - start
     }
 
-    /// `commitComposition` / `doEscape` 共通の `InputSessionRecord` 組み立て。
+    /// `commit` / `doEscape` 共通の `InputSessionRecord` 組み立て。
     func makeSessionRecord(
         ts: Int,
         reading: String,

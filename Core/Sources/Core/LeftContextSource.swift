@@ -16,7 +16,7 @@ import Foundation
 //
 // | 素材 | 更新 | クリア |
 // |------|------|--------|
-// | `sessionTextBuffer` | 確定語ごとに `appendToSessionBuffer`（上限 50 字・読点等はスキップ） | `activateServer`、ASCII Enter、組成空 Enter |
+// | `sessionTextBuffer` | 確定した語・記号ごとに `appendToSessionBuffer`（上限 50 字・読点等はスキップ） | `activateServer`、ASCII Enter、組成空 Enter |
 // | IMK `before` | 本番のみ。`leftContextIMKCache` 経由 | キャッシュ無効化（下記） |
 //
 // `sessionTextBuffer` は文末 `。` 等で `committedHistory` が消えても**残る**（PLAN260525）。

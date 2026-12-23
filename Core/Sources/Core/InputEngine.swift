@@ -127,7 +127,7 @@ public final class InputEngine {
         handler.continuations = []
     }
 
-    /// IMK の `commitComposition`（フォーカス移動・入力ソース切替）。表示中の選択で組成を確定し、文脈を捨てる。
+    /// IMK の `commitComposition`（フォーカス移動・入力ソース切替）。組成を入力欄に見えているとおりに確定し、文脈を捨てる。
     /// 組成ひらがな無しで候補だけ出とる状態（括弧モード以外）は確定せず `nil` を返す。
     public func commitForDeactivation(client: TextInputClient) -> InputEffects? {
         cancelAsyncWork()
@@ -140,7 +140,7 @@ public final class InputEngine {
         guard !(session.isVisible && handler.state.composedHiragana.isEmpty && !session.isBracketMode) else {
             return nil
         }
-        handler.commitComposition(client: client, candidate: session.makeContext())
+        handler.commitShownText(client: client)
         let effects = takeEffects()
         handler.candidateSession.reset()
         handler.continuations = []
