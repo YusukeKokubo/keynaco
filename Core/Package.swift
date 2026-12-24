@@ -17,9 +17,10 @@ let package = Package(
     dependencies: [
         // AzooKey の Zenzai trait が EfficientNGram → SwiftyMarisa を条件依存するため、解決を安定させる
         .package(url: "https://github.com/ensan-hcl/SwiftyMarisa", from: "0.0.1"),
+        // 次のコミット acd5d3a0 で入る辞書 v3.1.3-beta.3 は「かれはきのうがっこうにいった」の 1 位が「…一体」になるため、その直前で固定する。
         .package(
             url: "https://github.com/azooKey/AzooKeyKanaKanjiConverter",
-            revision: "bbef9d2d99a2e9e69ac3f7e2e07b08474de59a81",
+            revision: "c448961718d9cf3810611d3827fbe9f67b1a184b",
             traits: azooKeyTraits
         )
     ],

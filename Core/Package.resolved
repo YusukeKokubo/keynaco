@@ -1,12 +1,12 @@
 {
-  "originHash" : "0e20b29a6b6a3b96781dad3c32475912c65e5a83346e2e2dad79f107dcc95c47",
+  "originHash" : "bd1f070909454dac30827fea00637efee916197499b57d12f07f573ad9a27428",
   "pins" : [
     {
       "identity" : "azookeykanakanjiconverter",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/azooKey/AzooKeyKanaKanjiConverter",
       "state" : {
-        "revision" : "bbef9d2d99a2e9e69ac3f7e2e07b08474de59a81"
+        "revision" : "c448961718d9cf3810611d3827fbe9f67b1a184b"
       }
     },
     {
@@ -32,8 +32,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections",
       "state" : {
-        "revision" : "fea17c02d767f46b23070fdfdacc28a03a39232a",
-        "version" : "1.5.1"
+        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
+        "version" : "1.7.8"
       }
     },
     {
