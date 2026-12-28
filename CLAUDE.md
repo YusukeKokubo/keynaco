@@ -33,6 +33,7 @@ macOS 向け IME（Input Method Editor）。InputMethodKit + SQLite。
 | スクリプト | 用途 |
 |-----------|------|
 | `deploy.sh` | ビルド＋ `/Library/Input Methods` へインストール（`/deploy` の本体。`debug` 引数で Debug） |
+| `with_sandbox.sh` | 普段使いの IME・履歴・学習データに触らずに sandbox を起動し、渡したコマンドを実行して片付ける（例: `./scripts/with_sandbox.sh python3 scripts/debug_ime.py kanzi`） |
 | `test_core.sh` | Core ユニットテスト（fast のみ、`KeynacoCoreTests`） |
 | `test_core_slow.sh` | Core 重いテストのみ（`KeynacoCoreSlowTests`、AzooKey 実機） |
 | `test_core_all.sh` | Core fast + slow 両方 |
@@ -46,7 +47,7 @@ macOS 向け IME（Input Method Editor）。InputMethodKit + SQLite。
 
 ## ビルド・インストール
 
-`/deploy`（中身は `scripts/deploy.sh`）でビルドからインストールまで一括実行する。普段使いは Release（引数なし）、デバッグソケットを使う検証時だけ `/deploy debug`。インストールは `KEYNACO_INSTALL=YES` のビルドでだけ scheme の post-action が行うため、下の素の `xcodebuild build` や `xcodebuild test` は普段使いの IME に触らない。ビルドのみ行う場合:
+`/deploy`（中身は `scripts/deploy.sh`）でビルドからインストールまで一括実行する。普段使いは Release（引数なし）。デバッグソケットでの検証は `scripts/with_sandbox.sh` を使い、普段の IME を `/deploy debug` で入れ替えない。インストールは `KEYNACO_INSTALL=YES` のビルドでだけ scheme の post-action が行うため、下の素の `xcodebuild build` や `xcodebuild test` は普段使いの IME に触らない。ビルドのみ行う場合:
 
 ```bash
 xcodebuild build -scheme keynaco -destination "platform=macOS" \

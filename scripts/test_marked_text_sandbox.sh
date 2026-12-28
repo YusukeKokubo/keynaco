@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Marked text 同期のデバッグソケット回帰（keynaco Debug 起動が必要）。リポジトリ root から実行。
+# Marked text 同期のデバッグソケット回帰。リポジトリ root から実行。
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-exec python3 "$ROOT/scripts/test_marked_text_sandbox.py" "$@"
+exec "$ROOT/scripts/with_sandbox.sh" python3 "$ROOT/scripts/test_marked_text_sandbox.py" "$@"

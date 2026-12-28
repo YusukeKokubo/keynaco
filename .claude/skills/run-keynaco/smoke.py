@@ -2,11 +2,11 @@
 """keynaco smoke test — ビルド後の基本動作を確認する。
 
 使い方:
-  python3 .claude/skills/run-keynaco/smoke.py
+  ./scripts/with_sandbox.sh python3 .claude/skills/run-keynaco/smoke.py
 
 終了コード:
   0 = 全テスト通過
-  1 = keynaco 未起動 or ソケット接続失敗
+  1 = ソケット接続失敗
   2 = smoke test 失敗
 """
 import json
@@ -20,11 +20,6 @@ REPO_ROOT = os.path.dirname(
     os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 )
 MARKED_TEXT_REGRESSION = os.path.join(REPO_ROOT, "scripts", "test_marked_text_sandbox.py")
-
-
-def check_process() -> bool:
-    r = subprocess.run(["pgrep", "-x", "keynaco"], capture_output=True)
-    return r.returncode == 0
 
 
 def connect() -> _socket.socket:
@@ -46,35 +41,29 @@ def send(sock: _socket.socket, cmd: dict) -> dict:
 
 
 def main() -> int:
-    # 1. プロセス確認
-    if not check_process():
-        print("ERROR: keynaco is not running.")
-        print("  → /deploy でビルド＆インストール後、日本語入力に切り替えてください。")
-        return 1
-
-    # 2. ソケット接続
+    # 1. ソケット接続
     try:
         sock = connect()
     except (ConnectionRefusedError, FileNotFoundError):
         print("ERROR: debug socket に接続できません。")
         print(f"  socket: {SOCKET_PATH}")
-        print("  → keynaco が起動直後の場合は数秒待ってから再試行してください。")
+        print("  → ./scripts/with_sandbox.sh 経由で実行してください。")
         return 1
 
-    # 3. stale チェック
+    # 2. stale チェック
     r = send(sock, {"state": True, "fields": ["buildInfo"]})
     commit = r.get("buildInfo", {}).get("commit", "unknown")
     head = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip()
     if commit == "unknown":
         print("WARNING: buildInfo.commit が取得できません（古い DebugSocketServer）。")
-        print("  → /deploy で再ビルドしてください。")
+        print("  → ./scripts/with_sandbox.sh 経由で実行し直してください。")
     elif commit != head:
         print(f"WARNING: バイナリが古い可能性があります。running={commit} HEAD={head}")
-        print("  → /deploy で再ビルドしてください。")
+        print("  → ./scripts/with_sandbox.sh 経由で実行し直してください。")
     else:
         print(f"commit: {commit} (HEAD 一致)")
 
-    # 4. smoke tests
+    # 3. smoke tests
     failures = []
 
     send(sock, {"reset": True})

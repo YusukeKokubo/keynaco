@@ -31,11 +31,11 @@ def send(sock: socket.socket, buf: bytearray, cmd: dict) -> dict:
 
 
 def preflight() -> str:
-    """keynaco が起動中か確認し、HEAD の short hash を返す。"""
-    if subprocess.run(["pgrep", "-x", "keynaco"], capture_output=True).returncode != 0:
+    """デバッグソケットがあるか確認し、HEAD の short hash を返す。"""
+    if not os.path.exists(SOCKET_PATH):
         die(
-            "ERROR: keynaco is not running.\n"
-            "  Build & install Debug build, then switch input source to keynaco."
+            f"ERROR: debug socket not found: {SOCKET_PATH}\n"
+            "  Run via ./scripts/with_sandbox.sh python3 <script>"
         )
 
     dirty = subprocess.check_output(
@@ -58,5 +58,5 @@ def verify_build(head: str, state: dict) -> None:
     if commit in ("unknown", "") or commit != head:
         die(
             f"ERROR: stale keynaco binary (running={commit}, HEAD={head}).\n"
-            "  Run /deploy debug to rebuild (Release builds have no debug socket)."
+            "  Run via ./scripts/with_sandbox.sh to build and test the current source."
         )

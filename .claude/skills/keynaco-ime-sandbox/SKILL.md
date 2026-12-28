@@ -16,36 +16,12 @@ description: |
 
 ## 前提
 
-- keynaco（Debug ビルド）が起動していること。普段使いは Release（デバッグソケットなし）なので、ソケットが無ければ `/deploy debug` で入れる。検証後は `/deploy` で Release に戻すようユーザーに伝える
-- `$TMPDIR/keynaco-debug.sock` にソケットが存在すること
-- Python 3 が使えること
+操作はすべて `./scripts/with_sandbox.sh <コマンド>` 経由で行う。今のソースをビルドし、普段使いの IME とは別のプロセスを、別の Bundle ID・空のデータ置き場で起動して、コマンドが終わったら片付ける。インストールも入力ソースの切り替えも要らない。`/deploy debug` で普段の IME を入れ替えない。
 
-起動確認（**必ず最初に実行**。ファイルの有無だけでなくプロセスの生死を確認すること）:
-```bash
-pgrep -x keynaco && echo "keynaco running" || echo "keynaco not running — /deploy debug で Debug ビルドを入れてください"
-```
-
-ソケットファイルは前回の起動時のものが残る場合がある。`pgrep` が "not running" を返したら、ユーザーに `xcodebuild` でビルド＆起動を促してスクリプトを終了すること。
-
-接続エラー（`Connection refused` / `ECONNREFUSED`）が出た場合も同様に keynaco 未起動が原因。ソケットファイルの有無は関係ない。
-
-### バイナリ stale 検知（**起動確認と同時に必ず実行**）
-
-走っている keynaco が直近のソースより古いと、テスト結果がコードと食い違う。最初の `{"state": true}` 等のレスポンスに `buildInfo.commit` が入っているので、ワークツリーの HEAD と比較する:
-
-```python
-r = send({"state": True})
-running_commit = r.get("buildInfo", {}).get("commit", "unknown")
-import subprocess
-head = subprocess.check_output(["git", "rev-parse", "--short", "HEAD"]).decode().strip()
-if running_commit != head:
-    print(f"WARNING: running={running_commit} HEAD={head}")
-    print(f"  built at: {r.get('buildInfo', {}).get('builtAt')}")
-    print(f"  → /deploy で再ビルドしてから再実行してください")
-    sys.exit(1)
-```
-
-`buildInfo.commit` が `"unknown"` の場合は古い DebugSocketServer（buildInfo 未対応）が走っているので、同様に stale 扱いで `/deploy` を促す。ワークツリーに未コミット変更があるときは HEAD 一致だけでは不十分なので、`git status --porcelain Core/Sources keynaco/` も併せて見て、変更があれば警告する。
+- コマンドには `TMPDIR` が渡り、`$TMPDIR/keynaco-debug.sock` が sandbox のソケットになる。`with_sandbox.sh` を通さずに接続しない
+- 毎回ビルドするため、未コミットの変更も入る。`buildInfo.commit` は HEAD なので、未コミットの変更の有無は分からない
+- `useRealDB: true` で開くのは sandbox の空の DB。本人の履歴は入っていない
+- 入力欄は模擬で IMK を通らない。アプリごとの違い（Chrome や Electron での marked text の扱い等）は確かめられない
 
 ## ソケットクライアント
 
@@ -53,30 +29,20 @@ if running_commit != head:
 
 **バッチ（コマンドから）:**
 ```bash
-python3 scripts/debug_ime.py kanzi              # 文字列送信 → 最終状態のみ表示（デフォルト）
-python3 scripts/debug_ime.py -v kanzi           # 各キー入力後の状態も表示（verbose）
-python3 scripts/debug_ime.py '{"reset":true}'   # 引数が `{` で始まれば JSON コマンドとして 1 回送信
+./scripts/with_sandbox.sh python3 scripts/debug_ime.py kanzi              # 文字列送信 → 最終状態のみ表示（デフォルト）
+./scripts/with_sandbox.sh python3 scripts/debug_ime.py -v kanzi           # 各キー入力後の状態も表示（verbose）
+./scripts/with_sandbox.sh python3 scripts/debug_ime.py '{"reset":true}'   # 引数が `{` で始まれば JSON コマンドとして 1 回送信
 ```
 ※ 引数が JSON 文字列の場合は `type_string` ではなく単一コマンドとして送られる。`type_string` として送りたい場合は明示的に `{"type_string":"..."}` で渡すこと。
 
 **Python スクリプトで直接操作する（推奨）:**
 ```python
-import socket, json, os, subprocess, sys
+import socket, json, os
 
 SOCKET_PATH = os.path.join(os.environ.get("TMPDIR", "/tmp"), "keynaco-debug.sock")
 
-# プロセス確認（ソケットファイルが残っていても誰も listen していない場合がある）
-result = subprocess.run(["pgrep", "-x", "keynaco"], capture_output=True)
-if result.returncode != 0:
-    print("ERROR: keynaco is not running. Please build and launch it first.")
-    sys.exit(1)
-
 sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-try:
-    sock.connect(SOCKET_PATH)
-except ConnectionRefusedError:
-    print("ERROR: Connection refused. keynaco may have just started — retry in a moment.")
-    sys.exit(1)
+sock.connect(SOCKET_PATH)
 buf = b""
 
 def send(cmd):
@@ -266,7 +232,7 @@ print(waited["matched"], waited["state"]["candidates"])
 | コマンド | 説明 |
 |---------|------|
 | `{"reset": true}` | インメモリ DB でリセット。必要なら `seed_history` でデータを注入する。 |
-| `{"reset": true, "useRealDB": true}` | 実体の `~/Library/Application Support/keynaco/history.db` を `DatabaseManager.shared` 経由で直接共有する。変換履歴・ユーザー辞書などがそのまま使える。**スナップショットではない** — sandbox 内の `seed_history` や確定操作は本番 DB をそのまま書き換えるため、検証用途のシードは原則 in-memory（`useRealDB` なし）で行う。 |
+| `{"reset": true, "useRealDB": true}` | インメモリではなくファイルの DB（`DatabaseManager.shared`）を使う。`with_sandbox.sh` では一時フォルダの空の DB になり、終了時に消える。 |
 
 ユーザーの変換履歴・語彙が含まれるため、ログ共有時は取り扱いに注意する。
 
@@ -512,19 +478,7 @@ print(f"inserted: {r['last']['inserted']}")
 print(f"successor candidates: {r['last']['candidates'][:5]}")
 ```
 
-### 4. Successor モードの確認（useRealDB 必須）
-
-```python
-# インメモリ DB では POS 分類が非同期のため Successor は起動しない。
-# useRealDB: true で実 DB を使い、過去に入力実績のある名詞で確認する。
-send({"reset": True, "useRealDB": True})
-r = send({"type_string": "jissou", "then": "space"})
-r2 = send({"key": "enter"})
-print(f"isSuccessorCandidateActive: {r2['isSuccessorCandidateActive']}")
-print(f"successor candidates: {r2['candidates'][:5]}")
-```
-
-### 5. 行単位でケースを分けてログを取る（Sandbox 連携）
+### 4. 行単位でケースを分けてログを取る（Sandbox 連携）
 
 Sandbox ウィンドウの左ペインは **1行 = 1テストケース**。Enter で行が確定し次の行へ進む。
 `reset` は Sandbox のログもクリアするので、複数ケースを比較するときのテンプレート:
@@ -567,7 +521,7 @@ print(r1["log"][0]["events"][-1]["summary"])   # 行1の最終イベント
 - `events` — その行に紐づく全スナップショット（`source`: `"ime"` / `"socket"` / `"annotation"`）
 - Enter をソケット経由で送ると行が自動的に進む（`keyCode 36` 後に組成がなければ `finishCurrentLine` が走る）
 
-### 6. Zenzai top-1 プロモーションの確認
+### 5. Zenzai top-1 プロモーションの確認
 
 Zenzai プロモーションには **isZenzaiEnabled=true** かつ **leftSideContext が非空** の両方が必要。
 `set_left_context` で左コンテキストを強制セットして検証する。
@@ -597,7 +551,7 @@ print(f"selectedRow={r['selectedRow']}, selectedText={r['selectedText']!r}")
 ## 注意点
 
 - **IMK パイプラインをバイパス**するため、クライアントアプリ依存の挙動（Electron の Enter 問題など）は再現しない
-- デフォルトのリセットではソケットサーバーは**インメモリ DB**。**`{"reset": true, "useRealDB": true}`** を使うと `DatabaseManager.shared` 経由で本番 `history.db` をそのまま共有する（コピーではない）。sandbox 内の `seed_history` / 確定が本番 DB を書き換える点に注意
+- デフォルトのリセットではソケットサーバーは**インメモリ DB**。`useRealDB: true` でも本人の履歴は使えないため、履歴が要る確認は `seed_history` で入れる
 - デフォルトの `leftSideContext` は `LeftContextSource.resolveSandbox` で `sessionTextBuffer` + `mockClient.documentBefore` を結合（`set_surrounding.before` で設定可）。`set_surrounding` / `set_left_context` / `{"state": true}` / キー処理の各レスポンスで再計算済みの `leftSideContext` が返る。確定直後 Backspace（IME 非消費）では直前確定語を `documentBefore` から削除して本番 IMK の `before` 更新を模倣する
 - **LLM は Debug ビルドのサーバー上で動く**（上記「LLM（Debug ビルド）」）。完了タイミングを見るときは `{"state": true}` ポーリング
 - セッションをまたぐときは必ず `{"reset": true}` を送信して状態をリセットすること（`reset` で LLM フェッチもキャンセルされ `llmEpoch` が進む）

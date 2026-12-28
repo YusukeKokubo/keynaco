@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """打鍵中の品詞別モーラ閾値 (prefix focus) 回帰テスト。
 
-前提: Debug ビルドの keynaco が起動し、$TMPDIR/keynaco-debug.sock で待ち受けていること。
+前提: ./scripts/with_sandbox.sh python3 scripts/test_prefix_focus.py で実行すること。
 
   python3 scripts/test_prefix_focus.py
 
