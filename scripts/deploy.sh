@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # keynaco をビルドして /Library/Input Methods にインストールする。リポジトリ root から実行。
 #   ./scripts/deploy.sh          # Release（普段使い）
-#   ./scripts/deploy.sh debug    # Debug（デバッグソケット・sandbox を使う検証時だけ）
+#   ./scripts/deploy.sh debug    # Debug（普段の IME を入れ替えて実アプリで調べるときだけ。sandbox は with_sandbox.sh）
 #
 # 実際のコピー・再署名・再起動は scheme の post-action が行い、KEYNACO_INSTALL=YES のビルドでだけ動く。
 # シェルから直接 /Library/Input Methods の .app へ cp すると Operation not permitted で中途半端に壊れるため、

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Marked text / 候補 UI のデバッグソケット回帰テスト。
 
-前提: Debug ビルドの keynaco が起動し、$TMPDIR/keynaco-debug.sock で待ち受けていること。
+前提: scripts/with_sandbox.sh 経由で実行すること（下の .sh が行う）。
 
   ./scripts/test_marked_text_sandbox.sh
 """

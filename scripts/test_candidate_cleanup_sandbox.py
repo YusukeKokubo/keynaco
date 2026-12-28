@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """候補サジェスト整理後のデバッグソケット回帰（passive/explicit Space・機能語 dismiss）。
 
-前提: Debug ビルドの keynaco が起動し、$TMPDIR/keynaco-debug.sock で待ち受けていること。
+前提: scripts/with_sandbox.sh 経由で実行すること（下の .sh が行う）。
 
   ./scripts/test_candidate_cleanup_sandbox.sh
 """

@@ -35,6 +35,8 @@ git -C keynaco/Resources/zenz-v3.2-small-gguf lfs pull
 ./scripts/deploy.sh debug    # Debug（デバッグソケット付き）
 ```
 
+インストールせずに変換の動作だけ確かめるときは `./scripts/with_sandbox.sh python3 scripts/debug_ime.py kanzi` を使う。普段使いの IME・履歴・学習データには触らない。
+
 インストール後、システム設定の「キーボード」→「入力ソース」で **keynaco** を追加し、入力ソースメニューから切り替える。
 
 ## ドキュメント

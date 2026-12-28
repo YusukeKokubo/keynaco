@@ -15,6 +15,14 @@ class AppDelegate: NSObject, NSApplicationDelegate, @unchecked Sendable {
         // macOS に登録済みの接続先がテスト用プロセスで上書きされ、テスト終了後に起動したアプリから入力できなくなる。
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
 
+        #if DEBUG
+        // scripts/with_sandbox.sh が作るコピー。IME として登録せず、デバッグソケットだけを動かす。
+        if Bundle.main.object(forInfoDictionaryKey: "KeynacoSandboxOnly") as? Bool == true {
+            DebugSocketServer.shared.start()
+            return
+        }
+        #endif
+
         TISRegisterInputSource(Bundle.main.bundleURL as CFURL)
 
         guard
