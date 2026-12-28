@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """keynaco history.db のワンショット整理。
 
-カテゴリは 3 つ。各カテゴリは個別フラグで apply する。`--apply` 単体ではエラー。
+カテゴリは 4 つ。各カテゴリは個別フラグで apply する。`--apply` 単体ではエラー。
 
   --prefix       同一 output で短い読みが長い読みの前方一致になっている行を削除
                  （count / used_at は最長読みへ合算）
   --particles    input==output の助詞・機能語（HiraganaPreferredBuiltins 相当）を削除
   --truncations  output が input の真の prefix（途中確定の疑い）な行を削除
                  例: (input="ないので", output="ない") — reading の最後まで打たずに途中確定
+  --pending      子音が残ったまま覚えた読みの行（例: 「かいしゃt」）を、同じ output の打ち終わる読みの行へ
+                 合算して削除。合算先が無い行は残す。--prefix とは同時に使えない
 
 使い方:
   python3 scripts/cleanup_history_db.py                                 # ドライラン（全カテゴリ検出）
@@ -19,7 +21,7 @@
 from __future__ import annotations
 
 import argparse
-import shutil
+import re
 import sqlite3
 import sys
 import time
@@ -40,7 +42,7 @@ PARTICLE_WORDS = frozenset({
     "これ", "それ", "あれ", "ここ", "そこ", "あそこ", "この",
 })
 
-CATEGORY_FLAGS = ("prefix", "particles", "truncations")
+CATEGORY_FLAGS = ("prefix", "particles", "truncations", "pending")
 
 
 def is_hiragana(s: str) -> bool:
@@ -121,6 +123,31 @@ def plan_truncation_cleanup(rows: list[tuple[str, str, int, int]]) -> list[tuple
     ]
 
 
+PENDING_TAIL = re.compile(r"^([^a-zA-Z]*[ぁ-ゖー])([a-z]+)$")
+
+
+def plan_pending_cleanup(rows: list[tuple[str, str, int, int]]) -> tuple[list[tuple[str, str, str]], int]:
+    """(半端な読み, output, 合算先の読み) の一覧と、合算先が無くて残す行数を返す。
+
+    82c3395 より前は、子音が残ったまま候補を選ぶと子音まで読みに含めて覚えていた。
+    """
+    readings: dict[str, list[str]] = defaultdict(list)
+    for inp, out, _, _ in rows:
+        readings[out].append(inp)
+    merges: list[tuple[str, str, str]] = []
+    kept = 0
+    for inp, out, _, _ in rows:
+        m = PENDING_TAIL.match(inp)
+        if not m or out.endswith(m.group(2)):
+            continue
+        keepers = [r for r in readings[out] if r.startswith(m.group(1)) and not re.search(r"[a-z]$", r)]
+        if keepers:
+            merges.append((inp, out, max(keepers, key=len)))
+        else:
+            kept += 1
+    return merges, kept
+
+
 def load_rows(conn: sqlite3.Connection) -> list[tuple[str, str, int, int]]:
     cur = conn.execute("SELECT input, output, count, used_at FROM history")
     return [(r[0], r[1], r[2], r[3]) for r in cur.fetchall()]
@@ -133,6 +160,7 @@ def main() -> int:
     parser.add_argument("--prefix", action="store_true", help="冗長プレフィックス（同一 output で前方一致な行を最長読みへ統合）を削除")
     parser.add_argument("--particles", action="store_true", help="助詞・機能語の input==output を削除")
     parser.add_argument("--truncations", action="store_true", help="途中確定行（output が input の真の prefix）を削除")
+    parser.add_argument("--pending", action="store_true", help="子音が残った読みの行を、打ち終わる読みの行へ合算して削除")
     parser.add_argument("--no-backup", action="store_true", help="--apply 時にバックアップを作らない")
     args = parser.parse_args()
 
@@ -147,7 +175,21 @@ def main() -> int:
         print(f"error: --apply にはカテゴリフラグが最低 1 つ必要です: {flags}", file=sys.stderr)
         return 2
 
-    conn = sqlite3.connect(db_path)
+    if args.pending and args.prefix:
+        print("error: --pending と --prefix は別々に実行してください", file=sys.stderr)
+        return 2
+
+    conn = sqlite3.connect(db_path, timeout=10, isolation_level=None)
+    if args.apply:
+        # shutil.copy だと WAL に残った変更が漏れるので、SQLite の backup を使う。
+        if not args.no_backup:
+            backup = db_path.with_suffix(f".db.bak.{int(time.time())}")
+            with sqlite3.connect(backup) as dst:
+                conn.backup(dst)
+            dst.close()
+            print(f"バックアップ: {backup}")
+        # IME が動いたままでも、読んでから書くまでの間に回数が変わらないようにする。
+        conn.execute("BEGIN IMMEDIATE")
     rows = load_rows(conn)
     total = len(rows)
 
@@ -155,6 +197,7 @@ def main() -> int:
     to_delete, to_update = plan_prefix_cleanup(rows)
     particle_deletes = plan_particle_cleanup(rows)
     truncation_rows = plan_truncation_cleanup(rows)
+    pending_merges, pending_kept = plan_pending_cleanup(rows)
 
     delete_set: set[tuple[str, str]] = set()
     if args.prefix:
@@ -165,6 +208,9 @@ def main() -> int:
     if args.truncations:
         for inp, out, _ in truncation_rows:
             delete_set.add((inp, out))
+
+    if args.pending:
+        delete_set.update((inp, out) for inp, out, _ in pending_merges)
 
     # prefix 合算で keeper が削除対象に入らないよう調整（prefix を apply しない場合は to_update も実行しない）
     update_targets: dict[tuple[str, str], tuple[int, int]] = to_update if args.prefix else {}
@@ -181,6 +227,7 @@ def main() -> int:
     line("助詞パススルー", len(particle_deletes), args.particles)
     truncation_total_count = sum(c for _, _, c in truncation_rows)
     line("途中確定行", len(truncation_rows), args.truncations, f" / count 合計 {truncation_total_count}")
+    line("子音が残った読み", len(pending_merges), args.pending, f"（合算先が無く残す: {pending_kept} 行）")
     print(f"削除合計: {len(delete_set)} 行 → 残り約 {total - len(delete_set)} 行")
 
     if truncation_rows:
@@ -198,13 +245,21 @@ def main() -> int:
         conn.close()
         return 0
 
-    if not args.no_backup:
-        backup = db_path.with_suffix(f".db.bak.{int(time.time())}")
-        shutil.copy2(db_path, backup)
-        print(f"\nバックアップ: {backup}")
-
-    conn.execute("BEGIN")
     try:
+        if args.pending:
+            for inp, out, keeper in pending_merges:
+                conn.execute(
+                    """
+                    UPDATE history SET
+                        count = history.count + bad.count,
+                        used_at = MAX(history.used_at, bad.used_at),
+                        pos = COALESCE(history.pos, bad.pos),
+                        lcid = COALESCE(history.lcid, bad.lcid)
+                    FROM (SELECT * FROM history WHERE input = ? AND output = ?) AS bad
+                    WHERE history.input = ? AND history.output = ?
+                    """,
+                    (inp, out, keeper, out),
+                )
         for (keeper, output), (cnt, used_at) in update_targets.items():
             conn.execute(
                 "UPDATE history SET count = ?, used_at = ? WHERE input = ? AND output = ?",
