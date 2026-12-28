@@ -464,6 +464,7 @@ extension DebugSocketServer {
         client: mockClient,
         environment: sandboxEnvironment
     )
+    mockClient.endKeyDown()
     if keyCode == KeyCode.backspace, !keyResult.consumed {
         if let output = backspacePenalizeOutput {
             mockClient.removeDocumentSuffix(output)

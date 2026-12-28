@@ -1042,6 +1042,7 @@ final class DebugSocketServer: @unchecked Sendable {
             "isZenzaiEnabled":    engine.handler.azooKeyConverter.isZenzaiEnabled,
             "leftSideContext":    engine.handler.leftContext.combined,
             "lastCommittedReading": engine.handler.lastCommittedReading as Any,
+            "surroundingBefore":  mockClient.documentBefore,
             "surroundingAfter":   mockClient.documentAfter,
             "candidateEntries":   Self.makeCandidateEntries(
                 rows: engine.handler.candidateSession.rows,

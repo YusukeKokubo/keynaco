@@ -17,6 +17,8 @@ final class SocketMockClient: NSObject, TextInputClient, IMKTextInput, @unchecke
     var documentBefore: String = ""
     /// カーソル後のテキスト（set_surrounding コマンドで設定。insertText では変化しない）
     var documentAfter: String = ""
+    /// 直近の `setMarkedText` の置き換え範囲。`endKeyDown` で使う。
+    private var replacementRange: NSRange?
 
     // MARK: TextInputClient
 
@@ -25,19 +27,26 @@ final class SocketMockClient: NSObject, TextInputClient, IMKTextInput, @unchecke
         documentBefore += text
         markedText = ""
     }
-    func setMarkedText(_ text: String, selectionRange: NSRange) { markedText = text }
+    func setMarkedText(_ text: String, selectionRange: NSRange) {
+        markedText = text
+        replacementRange = nil
+    }
     func cursorRect() -> NSRect { .zero }
     func text(in range: NSRange) -> String? { attributedSubstring(from: range)?.string }
-    /// 再変換の開始。カーソル左の確定済みテキストを本文から外し、marked text にする。
     func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange) {
-        if let range = Range(replacementRange, in: documentBefore) { documentBefore.removeSubrange(range) }
         markedText = text
+        self.replacementRange = replacementRange
+    }
+    /// keyDown の終わりに呼ぶ。Chromium と同じく、最後に呼ばれた `setMarkedText` の置き換え範囲だけを本文に反映する。
+    func endKeyDown() {
+        if let range = replacementRange.flatMap({ Range($0, in: documentBefore) }) { documentBefore.removeSubrange(range) }
+        replacementRange = nil
     }
 
     var hasPendingInsertions: Bool { !insertedTexts.isEmpty }
 
     func consume() -> [String] { let r = insertedTexts; insertedTexts = []; return r }
-    func reset() { insertedTexts = []; markedText = ""; documentBefore = ""; documentAfter = "" }
+    func reset() { insertedTexts = []; markedText = ""; documentBefore = ""; documentAfter = ""; replacementRange = nil }
 
     /// 確定直後 Backspace（`penalizeAll`）でアプリ側が削除するテキストを模倣する。
     func removeDocumentSuffix(_ text: String) {
