@@ -581,21 +581,28 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
         XCTAssertFalse(candidates(typing: "meadoga").contains("a@example.com"))
     }
 
+    /// 未確定の子音が残っていても（`mead`）、`めあd` ではなく登録した読みで覚える。
     func testChoosingUserDictWordMidReadingLearnsRegisteredReading() {
-        handler.db.addUserDict(input: "めあど", output: "a@example.com")
-        typeRomaji("mea")
-        guard let payload = handler.buildCandidateList(trigger: .whileTyping).showPayload,
-              let row = payload.candidates.firstIndex(of: "a@example.com") else {
-            XCTFail("登録語が出るはず"); return
+        for romaji in ["mea", "mead"] {
+            for alreadyConfirmed in [false, true] {
+                setUp()
+                handler.db.addUserDict(input: "めあど", output: "a@example.com")
+                if alreadyConfirmed { handler.db.recordPrefixes(reading: "めあど", output: "a@example.com") }
+                typeRomaji(romaji)
+                guard let payload = handler.buildCandidateList(trigger: .whileTyping).showPayload,
+                      let row = payload.candidates.firstIndex(of: "a@example.com") else {
+                    XCTFail("登録語が出るはず: \(romaji)"); continue
+                }
+                arrange(CandidateContext(
+                    isVisible: true, selectedRow: row, selectedText: "a@example.com",
+                    isExplicitlySelected: true, rows: payload.rows
+                ))
+                _ = press(keyCode: 36)
+                XCTAssertEqual(client.inserted.last, "a@example.com")
+                let readings = handler.db.fetchAllHistory().filter { $0.output == "a@example.com" }.map(\.input)
+                XCTAssertEqual(readings, ["めあど"], "\(romaji) 確定済み=\(alreadyConfirmed)")
+            }
         }
-        arrange(CandidateContext(
-            isVisible: true, selectedRow: row, selectedText: "a@example.com",
-            isExplicitlySelected: true, rows: payload.rows
-        ))
-        _ = press(keyCode: 36)
-        XCTAssertEqual(client.inserted.last, "a@example.com")
-        XCTAssertFalse(handler.db.fetchHistoryExactScored(reading: "めあど").isEmpty)
-        XCTAssertTrue(handler.db.fetchHistoryExactScored(reading: "めあ").isEmpty)
     }
 
     // MARK: - 重複排除
