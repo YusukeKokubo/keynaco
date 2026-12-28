@@ -98,9 +98,14 @@ extension InputHandler {
             guard source != .number, source != .dateTime, !Self.isGenerated(text, from: normalizedInput) else {
                 return Commitment(text: text, word: CommittedWord(output: text, reading: inputKey), isGenerated: true)
             }
+            // 途中の読みで選んだ登録語は、登録した読みで覚える（`めあ` や `めあd` の行を作らない）。
+            // 候補は未確定の子音を除いた読みで出しているので、登録した読みも同じ読みから引く。
+            let isMidReading = source == .userDict(isExact: false) || source == .historyPrefix
+            let registeredReading = isMidReading
+                ? db.userDictFullReading(from: state.composedHiragana, output: text) : nil
             return learnWord(
                 text, inputKey: inputKey,
-                historyReading: resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: text),
+                historyReading: registeredReading ?? resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: text),
                 trimTrailingParticle: candidate.selectedShouldTrimTrailingJoshi
             )
         }

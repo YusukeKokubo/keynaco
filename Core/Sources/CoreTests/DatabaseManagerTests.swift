@@ -448,10 +448,10 @@ final class DatabaseManagerTests: XCTestCase {
         XCTAssertEqual(results[0], "Leaner", "登録順が先")
     }
 
-    func testUserDictPrefixMatch() {
+    func testUserDictPrefixReturnsWordsWithLongerReading() {
         db.addUserDict(input: "とうきょう", output: "東京")
-        let results = db.fetchUserDictCombined(reading: "とうきょうと").prefix
-        XCTAssertEqual(results, ["東京"])
+        XCTAssertEqual(db.fetchUserDictCombined(reading: "とうき").prefix, ["東京"])
+        XCTAssertEqual(db.fetchUserDictCombined(reading: "とうきょうと").prefix, [], "登録より長い読みでは返さない")
     }
 
     func testUserDictPrefixExcludesExactMatch() {
@@ -460,11 +460,11 @@ final class DatabaseManagerTests: XCTestCase {
         XCTAssertTrue(results.isEmpty, "完全一致は prefix に含めない")
     }
 
-    func testUserDictPrefixOrderedByRegistration() {
-        db.addUserDict(input: "とうきょう", output: "東京")
+    func testUserDictPrefixOrderedByReadingLengthThenRegistration() {
         db.addUserDict(input: "とうきょうと", output: "東京都")
-        let results = db.fetchUserDictCombined(reading: "とうきょうとちょう").prefix
-        XCTAssertEqual(results, ["東京", "東京都"], "登録順で返る")
+        db.addUserDict(input: "とうきょう", output: "東京")
+        db.addUserDict(input: "とうきゅう", output: "東急")
+        XCTAssertEqual(db.fetchUserDictCombined(reading: "とうき").prefix, ["東京", "東急", "東京都"])
     }
 
     // MARK: - スキーママイグレーション

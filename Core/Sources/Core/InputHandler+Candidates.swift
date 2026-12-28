@@ -110,7 +110,6 @@ extension InputHandler {
         let azooKeyCandidates: [AzooKeyCandidate]
         /// AzooKey API の返却順（Zenzai 込み）。Zenzai 順位ラベル表示等に使う。
         let azooKeyApiOrder: [String]
-        let userDictRaw: [String]
         let userDictExact: [String]
         let userDictPrefix: [String]
         /// 履歴 1 件は exact / prefix どちらか or 両方の score を持つ（PLAN260624d）。
@@ -121,7 +120,6 @@ extension InputHandler {
                 h: h,
                 azooKeyCandidates: candidates,
                 azooKeyApiOrder: apiOrder,
-                userDictRaw: userDictRaw,
                 userDictExact: userDictExact,
                 userDictPrefix: userDictPrefix,
                 historyEntries: historyEntries
@@ -164,8 +162,7 @@ extension InputHandler {
         let historyKey = (!reading.isEmpty && isAscii) ? reading.lowercased() : reading
         let query = db.fetchLocalCandidateQuery(reading: historyKey)
         let userDictExact = query.userDictExact
-        let userDictPrefix = query.userDictPrefix
-        let userDictRaw = Self.merged(userDictExact, userDictPrefix)
+        let userDictPrefix = PrefixFocusPolicy.acceptsRegisteredWord(reading: reading) ? query.userDictPrefix : []
         // 同じ output は cutoff を超えた exact を優先し、無ければ prefix（SUM）を 1 件だけ載せる。
         // 除外集合は cutoff を通った exact だけから作る（古い exact 行が prefix 側まで消さないように）。
         let cutoff = CandidateScoreBuilder.historyScoreCutoff
@@ -181,7 +178,6 @@ extension InputHandler {
             h: reading,
             azooKeyCandidates: [],
             azooKeyApiOrder: [],
-            userDictRaw: userDictRaw,
             userDictExact: userDictExact,
             userDictPrefix: userDictPrefix,
             historyEntries: historyEntries
@@ -301,7 +297,7 @@ extension InputHandler {
         // 打鍵中で出すべき素材がゼロなら候補窓自体出さない（AzooKey 結果待ちの placeholder は廃止）。
         if sources.historyEntries.isEmpty,
            sources.azooKeyCandidates.isEmpty,
-           sources.userDictRaw.isEmpty,
+           sources.userDictExact.isEmpty,
            dateTimeCandidates.isEmpty,
            numberCandidates.isEmpty,
            matchingContinuations(for: sources.h).isEmpty,
@@ -327,18 +323,18 @@ extension InputHandler {
     ) -> ScoredCandidateBuild? {
         let zenzaiActive = azooKeyConverter.isZenzaiEnabled && leftContext.azooKeyValue != nil
         let apiOrder = zenzaiActive ? sources.azooKeyApiOrder : []
-        let (historyEntries, userDictPrefix) = prefixFocusFilteredSources(
+        let historyEntries = prefixFocusFilteredHistory(
             reading: sources.h,
             trigger: trigger,
             historyEntries: sources.historyEntries,
-            userDictPrefix: sources.userDictPrefix
+            registeredWords: Set(sources.userDictPrefix)
         )
         let scored = CandidateScoreBuilder.build(CandidateScoreBuilder.BuildInput(
             reading: sources.h,
             hiraganaBonus: hiraganaBonusKind(for: sources.h),
             historyEntries: historyEntries,
             userDictExact: sources.userDictExact,
-            userDictPrefix: userDictPrefix,
+            userDictPrefix: sources.userDictPrefix,
             azooKeyCandidates: sources.azooKeyCandidates,
             azooKeyApiOrder: apiOrder,
             numberCandidates: numberCandidates,
@@ -409,26 +405,25 @@ extension InputHandler {
     #endif
 
     /// `.whileTyping` のみ prefix focus モーラ閾値を適用。`.explicit` はそのまま返す。
-    private func prefixFocusFilteredSources(
+    /// ユーザー辞書の語は、品詞が分からなくても出す。
+    private func prefixFocusFilteredHistory(
         reading: String,
         trigger: CandidateListTrigger,
         historyEntries: [HistoryEntry],
-        userDictPrefix: [String]
-    ) -> (historyEntries: [HistoryEntry], userDictPrefix: [String]) {
+        registeredWords: Set<String>
+    ) -> [HistoryEntry] {
         guard trigger == .whileTyping else {
-            return (historyEntries, userDictPrefix)
+            return historyEntries
         }
         let accepts: (String) -> Bool = { output in
-            PrefixFocusPolicy.acceptsPrefixFocus(
+            registeredWords.contains(output) || PrefixFocusPolicy.acceptsPrefixFocus(
                 reading: reading,
                 output: output,
                 db: db
             )
         }
-        let filteredHistory = historyEntries.compactMap {
+        return historyEntries.compactMap {
             $0.applyingPrefixFocusGate(acceptsPrefix: accepts)
         }
-        let filteredUserDictPrefix = userDictPrefix.filter(accepts)
-        return (filteredHistory, filteredUserDictPrefix)
     }
 }

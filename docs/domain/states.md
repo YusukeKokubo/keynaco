@@ -132,7 +132,7 @@ flowchart LR
 | source | スコア目安 |
 |--------|-----------|
 | ユーザー辞書 exact | 50 |
-| ユーザー辞書 prefix | 30 |
+| ユーザー辞書 prefix（読みの途中で出す登録語） | スコアで並べない。打鍵中は 2 行目以降、Space では末尾 |
 | ひらがな builtin bonus | 80 |
 | ひらがな preferred bonus | 100 |
 | 履歴（DB スコア + 表示 floor） | DB 値、最低 AzooKey rank 0 超 |

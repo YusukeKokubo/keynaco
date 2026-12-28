@@ -4,7 +4,8 @@ import SQLite3
 extension DatabaseManager {
     // MARK: - ユーザー辞書
 
-    /// 完全一致・前方一致のユーザー辞書候補を 1 クエリで返す（buildCandidateList ホットパス用）。
+    /// `prefix` は `reading` を途中まで打った読みとみなせる登録語（`めあ` → `めあど` の登録）。読みが短い順、同じ長さなら登録順。
+    /// 逆向き（`めあどが` → `めあど` の登録）は返さない。1 行目に来ると Enter で「が」が消えるため。
     func fetchUserDictCombined(reading: String) -> (exact: [String], prefix: [String]) {
         dbQueue.sync { self.fetchUserDictCombinedOnQueue(reading: reading) }
     }
@@ -12,15 +13,15 @@ extension DatabaseManager {
     func fetchUserDictCombinedOnQueue(reading: String) -> (exact: [String], prefix: [String]) {
         let pairs = queryStringKindPairsOnQueue("""
         SELECT output, kind FROM (
-          SELECT output, 0 AS kind, id AS ord FROM user_dict WHERE input = ?
+          SELECT output, 0 AS kind, 0 AS len, id AS ord FROM user_dict WHERE input = ?
           UNION ALL
-          SELECT output, 1 AS kind, id AS ord FROM user_dict
-          WHERE ? LIKE (input || '%') AND input != ?
-        ) ORDER BY kind ASC, ord ASC
+          SELECT output, 1 AS kind, length(input) AS len, id AS ord FROM user_dict
+          WHERE input > ? AND input < ?
+        ) ORDER BY kind ASC, len ASC, ord ASC
         """) {
             self.bindText($0, 1, reading)
             self.bindText($0, 2, reading)
-            self.bindText($0, 3, reading)
+            self.bindText($0, 3, reading + "\u{10FFFF}")
         }
         var exact: [String] = []
         var pfx: [String] = []
@@ -28,6 +29,22 @@ extension DatabaseManager {
             if kind == 0 { exact.append(output) } else { pfx.append(output) }
         }
         return (exact, pfx)
+    }
+
+    /// 途中の読み `reading` で選んだ登録語 `output` の、登録した読み。
+    func userDictFullReading(from reading: String, output: String) -> String? {
+        dbQueue.sync {
+            self.queryStringsOnQueue("""
+            SELECT input FROM user_dict
+            WHERE input > ? AND input < ? AND output = ?
+            ORDER BY length(input) ASC, id ASC
+            LIMIT 1
+            """) {
+                self.bindText($0, 1, reading)
+                self.bindText($0, 2, reading + "\u{10FFFF}")
+                self.bindText($0, 3, output)
+            }.first
+        }
     }
 
     public func fetchAllUserDict() -> [UserDictEntry] {

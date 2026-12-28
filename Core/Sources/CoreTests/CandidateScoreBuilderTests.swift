@@ -254,7 +254,7 @@ final class CandidateScoreBuilderTests: XCTestCase {
             reading: "じ",
             exact: ["字"],
             exactScores: ["字": 5],
-            userPrefix: ["時間"],  // userDictPrefixScore = 30 で本来は上に出る
+            userPrefix: ["時間"],
             trigger: .explicit
         )
         XCTAssertEqual(

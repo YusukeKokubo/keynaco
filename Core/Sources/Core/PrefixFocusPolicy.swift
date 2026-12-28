@@ -1,7 +1,7 @@
 import Foundation
 import KanaKanjiConverterModuleWithDefaultDictionary
 
-/// 打鍵中（`.whileTyping`）の前方一致履歴・ユーザー辞書 prefix を初期行に載せるかどうかの
+/// 打鍵中（`.whileTyping`）の前方一致履歴を初期行に載せるかどうかの
 /// 品詞別モーラ閾値（PLAN260614 / IDEA260614）。`.explicit` では適用しない。
 enum PrefixFocusPolicy {
 
@@ -45,6 +45,11 @@ enum PrefixFocusPolicy {
         let posRank = rank(output: output, db: db)
         guard let minimum = minimumMorae(for: posRank) else { return false }
         return moraCount >= minimum
+    }
+
+    /// ユーザー辞書の語を途中の読みで出してよいか。自分で登録した語なので品詞は問わない。
+    static func acceptsRegisteredWord(reading: String) -> Bool {
+        KanaUtils.moraCount(in: reading) >= MoraThreshold.noun
     }
 
     static func rank(fromLcid lcid: Int) -> POSRank {

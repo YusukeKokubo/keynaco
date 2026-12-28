@@ -530,46 +530,79 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
         }
     }
 
-    func testUserDictExactMatchOnly() {
-        handler.db.addUserDict(input: "かいしゃ", output: "Acme Corp")
-        typeRomaji("kais")  // "かいs" — 前方一致（未完成）
-        let (_, action) = press(keyCode: 49)
-        if let payload = action.showPayload {
-            XCTAssertFalse(payload.candidates.contains("Acme Corp"), "前方一致ではユーザー辞書エントリが現れないはず")
-        }
+    private func candidates(typing romaji: String, trigger: CandidateListTrigger = .whileTyping) -> [String] {
+        typeRomaji(romaji)
+        return handler.buildCandidateList(trigger: trigger).showPayload?.candidates ?? []
     }
 
-    /// A1 後: pos/lcid 未設定のユーザー辞書 prefix は `.unknown`（5 モーラ必要）で弾かれる。
-    func testUserDictPrefixFocus_requiresPosClassification() {
-        let marker = "⌘UD東京未分類"
-        handler.db.addUserDict(input: "とうき", output: marker)
-        typeRomaji("toukyo")
-        let action = handler.buildCandidateList(trigger: .whileTyping)
-        guard let payload = action.showPayload else {
-            XCTFail(".show を返すはず: \(action)"); return
-        }
-        XCTAssertFalse(
-            payload.candidates.contains(marker),
-            "pos/lcid なしでは userDict prefix focus に載らない: \(payload.candidates)"
-        )
+    /// 確定したことがない登録語は 2 行目。Enter で確定する 1 行目は変えない。
+    func testUserDictWordAppearsInSecondRowWhileTypingItsReading() {
+        let before = candidates(typing: "mea")
+        setUp()
+        handler.db.addUserDict(input: "めあど", output: "a@example.com")
+        let after = candidates(typing: "mea")
+        XCTAssertEqual(after.first, before.first)
+        XCTAssertEqual(after.dropFirst().first, "a@example.com")
     }
 
-    /// ユーザー辞書登録時の pos/lcid 書き込み後は prefix focus が効く（PLAN260617 根本対処）。
-    func testUserDictPrefixFocus_afterPosClassification() {
-        let marker = "⌘UD東京名詞"
-        handler.db.addUserDict(input: "とうき", output: marker)
-        handler.db.upsertPOSClassification(
-            output: marker, reading: "とうき", pos: "noun", lcid: 1293
-        )
-        typeRomaji("toukyo")
-        let action = handler.buildCandidateList(trigger: .whileTyping)
-        guard let payload = action.showPayload else {
-            XCTFail(".show を返すはず: \(action)"); return
+    func testUserDictWordNeedsTwoMorae() {
+        handler.db.addUserDict(input: "めあど", output: "a@example.com")
+        XCTAssertFalse(candidates(typing: "me").contains("a@example.com"))
+        setUp()
+        handler.db.addUserDict(input: "きゃく", output: "UD客")
+        XCTAssertFalse(candidates(typing: "kya").contains("UD客"))
+    }
+
+    func testUserDictWordsWhileTypingAreLimitedToThree() {
+        for (reading, output) in [("めあああ", "UD4"), ("めああ", "UD1"), ("めあい", "UD2"), ("めあう", "UD3")] {
+            handler.db.addUserDict(input: reading, output: output)
         }
-        XCTAssertTrue(
-            payload.candidates.contains(marker),
-            "名詞 lcid 設定後は userDict prefix focus に載る: \(payload.candidates)"
-        )
+        XCTAssertEqual(candidates(typing: "mea").filter { $0.hasPrefix("UD") }, ["UD1", "UD2", "UD3"])
+    }
+
+    func testUserDictWordIsBelowTypedReadingOnSpace() {
+        handler.db.addUserDict(input: "めあど", output: "a@example.com")
+        XCTAssertEqual(candidates(typing: "mea", trigger: .explicit).last, "a@example.com")
+    }
+
+    /// 一度確定した登録語は履歴の順位に従う。品詞が分からなくても 2 モーラから出る。
+    func testConfirmedUserDictWordRanksAsHistoryWithoutPOS() {
+        handler.db.addUserDict(input: "めあど", output: "a@example.com")
+        handler.db.recordPrefixes(reading: "めあど", output: "a@example.com")
+        let shown = candidates(typing: "mea")
+        XCTAssertEqual(shown.first, "a@example.com")
+        XCTAssertEqual(shown.filter { $0 == "a@example.com" }.count, 1)
+    }
+
+    /// 登録した読みより長く打ったら出さない（Enter で「が」が消える）。
+    func testUserDictWordDisappearsPastItsReading() {
+        handler.db.addUserDict(input: "めあど", output: "a@example.com")
+        handler.db.recordPrefixes(reading: "めあど", output: "a@example.com")
+        XCTAssertFalse(candidates(typing: "meadoga").contains("a@example.com"))
+    }
+
+    /// 未確定の子音が残っていても（`mead`）、`めあd` ではなく登録した読みで覚える。
+    func testChoosingUserDictWordMidReadingLearnsRegisteredReading() {
+        for romaji in ["mea", "mead"] {
+            for alreadyConfirmed in [false, true] {
+                setUp()
+                handler.db.addUserDict(input: "めあど", output: "a@example.com")
+                if alreadyConfirmed { handler.db.recordPrefixes(reading: "めあど", output: "a@example.com") }
+                typeRomaji(romaji)
+                guard let payload = handler.buildCandidateList(trigger: .whileTyping).showPayload,
+                      let row = payload.candidates.firstIndex(of: "a@example.com") else {
+                    XCTFail("登録語が出るはず: \(romaji)"); continue
+                }
+                arrange(CandidateContext(
+                    isVisible: true, selectedRow: row, selectedText: "a@example.com",
+                    isExplicitlySelected: true, rows: payload.rows
+                ))
+                _ = press(keyCode: 36)
+                XCTAssertEqual(client.inserted.last, "a@example.com")
+                let readings = handler.db.fetchAllHistory().filter { $0.output == "a@example.com" }.map(\.input)
+                XCTAssertEqual(readings, ["めあど"], "\(romaji) 確定済み=\(alreadyConfirmed)")
+            }
+        }
     }
 
     // MARK: - 重複排除
