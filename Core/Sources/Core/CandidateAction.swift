@@ -8,7 +8,8 @@ public enum CandidateAction: Sendable {
         fixedEnd: Int,
         /// AzooKey API が返した順序（LCID ソート前）。Zenzai 有効 + 左文脈ありのときのみ非空。
         azooKeyApiOrder: [String] = [],
-        initialIsExplicitlySelected: Bool = false
+        initialIsExplicitlySelected: Bool = false,
+        initialRow: Int = 0
     )
     case dismiss
     case selectNext
@@ -29,7 +30,7 @@ struct CandidateShowPayload {
 extension CandidateAction {
     /// `.show` の連想値。それ以外は `nil`。
     var showPayload: CandidateShowPayload? {
-        if case .show(let rows, let fixedEnd, let apiOrder, let initialExplicit) = self {
+        if case .show(let rows, let fixedEnd, let apiOrder, let initialExplicit, _) = self {
             return CandidateShowPayload(
                 rows: rows, fixedEnd: fixedEnd, azooKeyApiOrder: apiOrder,
                 initialIsExplicitlySelected: initialExplicit

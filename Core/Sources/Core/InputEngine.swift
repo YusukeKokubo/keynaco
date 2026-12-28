@@ -84,7 +84,8 @@ public final class InputEngine {
         let result = KeyDownResult(consumed: consumed, candidateAction: action, effects: takeEffects())
 
         let composedHiraganaWasEmpty = composedHiraganaBefore.isEmpty
-        let newSnapshot = composedHiraganaWasEmpty && !handler.state.composedHiragana.isEmpty
+        // 再変換の開始では、本文がもう読みに置き換わっていてカーソル左に読みが混ざるので取らない。
+        let newSnapshot = composedHiraganaWasEmpty && !handler.state.composedHiragana.isEmpty && handler.reconversion == nil
             ? env.surroundingSnapshot()
             : nil
         handler.applyPostKeyDownCandidateAndIMK(
@@ -118,6 +119,7 @@ public final class InputEngine {
         handler.invalidateMarkedTextSyncCache()
         handler.committedHistory = []
         handler.lastConfirmedContext = nil
+        handler.reconversion = nil
         handler.sessionTextBuffer = ""
         handler.leftContextIMKCache = .empty
         handler.leftContext = .empty
@@ -271,6 +273,10 @@ private final class InsertRecordingClient: TextInputClient {
 
     func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange) {
         base.setMarkedText(text, selectionRange: selectionRange, replacementRange: replacementRange)
+    }
+
+    func text(in range: NSRange) -> String? {
+        base.text(in: range)
     }
 
     func cursorRect() -> NSRect {

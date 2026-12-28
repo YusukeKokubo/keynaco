@@ -491,6 +491,8 @@ konnyaku →  k+o=こ  /  n+n=ん  /  y+a=や  /  k+u=く  →  こんやく  �
 
 **不採用の理由**: 確定直後の Successor 候補表示（格助詞・bi-gram 予測）と競合する。候補を消そうとして押した Backspace が意図せず再変換を起動してしまい、操作感が悪い。確定後の自動候補表示を重視するこの IME の設計方針と根本的に相性が悪い。
 
+**その後**: 2026-12-28 に、Backspace ではなく Control+Shift+R で始める再変換を入れた（`InputHandler+Reconversion.swift`）。Backspace で始めない判断は変わらない。35 日分の `input_log.jsonl` では、確定直後の Backspace 721 回のうち、すぐ同じ読みを打ち直して別の語で確定したのは 31 回（約 4%）だった。
+
 > 関連: [PLAN260429c](../plans/PLAN260429c-backspace-reconvert.md)
 
 ---

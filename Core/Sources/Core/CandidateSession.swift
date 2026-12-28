@@ -109,9 +109,9 @@ public struct CandidateSession: Sendable, Equatable {
         switch action {
         case .none:
             break
-        case .show(let newRows, let fe, let apiOrder, let initialExplicit):
+        case .show(let newRows, let fe, let apiOrder, let initialExplicit, let initialRow):
             rows = newRows
-            selectedRow = 0
+            selectedRow = initialRow
             fixedEnd = fe
             azooKeyApiOrder = apiOrder
             explicitSelection = initialExplicit

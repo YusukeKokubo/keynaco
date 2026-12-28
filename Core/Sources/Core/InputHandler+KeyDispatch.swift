@@ -16,6 +16,8 @@ extension InputHandler {
         let wasComposing = state.isComposing
         defer {
             settleTypedContinuationOutcome()
+            // 確定と Escape は自分で終わらせている。残っているのは Backspace で読みを全部消したとき。
+            if !state.isComposing { endReconversion(.deleted) }
             if !wasComposing, !state.isComposing, !candidateSession.isContinuationMode { continuations = [] }
         }
         let isBackspace = keyCode == KeyCode.backspace || characters == "\u{08}"
@@ -37,6 +39,11 @@ extension InputHandler {
                keyCode: keyCode, characters: characters, isBackspace: isBackspace,
                modifiers: modifiers, client: client) {
             return handled
+        }
+
+        if Self.isReconversionKey(baseCharacters: baseCharacters, modifiers: modifiers), !isAsciiMode {
+            if reconversion != nil { return (true, .none) }
+            if !state.isComposing, !candidateSession.isVisible { return beginReconversion(client: client) }
         }
 
         // キー処理前の候補パネル。分岐中に session が書き換わっても、判断はこの時点の見た目で行う。

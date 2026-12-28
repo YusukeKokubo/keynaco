@@ -31,7 +31,12 @@ extension InputHandler {
 
     /// 確定の唯一の経路（ASCII モードの英字の直接入力だけは通らない）。
     /// 学習 → 文脈の更新 → 送出 → 続きの準備 → 記録の順に行う。
+    /// 再変換で元の語のまま確定したときは、学習せず元に戻すだけにする。
     mutating func commit(_ target: CommitTarget, client: TextInputClient) {
+        if let reconversion, text(of: target) == reconversion.output {
+            restoreReconvertedWord(outcome: .unchanged, client: client)
+            return
+        }
         let reading = state.finalizedText
         let commitment = learn(target, inputKey: learningReading(for: target))
         let text = commitment.text
@@ -43,6 +48,7 @@ extension InputHandler {
         if let word = commitment.word {
             lastConfirmedContext = LastConfirmedContext(input: word.reading, output: word.output)
             effects.commits.append(word)
+            rememberForReconversion(word)
         }
         pushCommitted(text)
         appendToSessionBuffer(text)
@@ -53,8 +59,22 @@ extension InputHandler {
         localSourcesCache = nil
         continuations = commitment.continuations
 
+        // 再変換の打鍵は入力の質の記録に混ぜない（読みを打っていないし、前の語と同じ読みになる）。
+        if let original = endReconversion(.replaced) {
+            db.penalizeAll(input: original.reading, output: original.output)
+            sessionTracker.reset()
+            return
+        }
         recordCommit(target, reading: reading, committedText: text, previousReading: previousReading)
         sessionTracker.reset()
+    }
+
+    private func text(of target: CommitTarget) -> String {
+        switch target {
+        case .reading: state.finalizedText
+        case .candidate(_, let text), .converted(let text), .direct(let text): text
+        case .continuation(let continuation): continuation.text
+        }
     }
 
     // MARK: 学習

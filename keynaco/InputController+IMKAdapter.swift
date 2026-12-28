@@ -54,6 +54,10 @@ final class IMKTextInputAdapter: TextInputClient, @unchecked Sendable {
         client?.setMarkedText(text, selectionRange: selectionRange, replacementRange: replacementRange)
     }
 
+    func text(in range: NSRange) -> String? {
+        client?.attributedSubstring(from: range)?.string
+    }
+
     func cursorRect() -> NSRect {
         var rect = NSRect.zero
         client?.attributes(forCharacterIndex: 0, lineHeightRectangle: &rect)

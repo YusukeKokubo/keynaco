@@ -26,6 +26,30 @@ final class MockTextClient: TextInputClient {
     func cursorRect() -> NSRect { .zero }
 }
 
+/// 本文と marked text を持つクライアント。カーソルは本文の末尾に置く。
+final class DocumentTextClient: TextInputClient {
+    private(set) var document: String
+    private(set) var markedText = ""
+    /// `false` なら、本文もカーソル位置も返さないアプリになる。
+    var exposesDocument = true
+
+    init(_ document: String = "") { self.document = document }
+
+    func insertText(_ text: String) { document += text; markedText = "" }
+    func setMarkedText(_ text: String, selectionRange: NSRange) { markedText = text }
+    func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange) {
+        document.removeSubrange(Range(replacementRange, in: document)!)
+        markedText = text
+    }
+    func selectedRange() -> NSRange {
+        NSRange(location: exposesDocument ? (document + markedText).utf16.count : NSNotFound, length: 0)
+    }
+    func text(in range: NSRange) -> String? {
+        exposesDocument ? Range(range, in: document).map { String(document[$0]) } : nil
+    }
+    func cursorRect() -> NSRect { .zero }
+}
+
 // MARK: - 共有基底クラス
 
 class InputHandlerTestCase: XCTestCase {

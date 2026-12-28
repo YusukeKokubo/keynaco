@@ -14,6 +14,7 @@ public struct LastConfirmedContext: Equatable {
 /// - `InputHandler+NormalInput.swift`    ：ローマ字・記号・z シーケンス入力
 /// - `InputHandler+CandidateInput.swift` ：候補表示中のキー処理
 /// - `InputHandler+Candidates.swift`     ：候補リスト構築
+/// - `InputHandler+Reconversion.swift`   ：確定した語の再変換
 /// - `InputHandler+BracketMode.swift`    ：括弧モード
 public struct InputHandler {
 
@@ -115,6 +116,12 @@ public struct InputHandler {
 
     /// 出した続きの結末待ち。結末が決まったら `effects.continuationRecords` に 1 件出して `nil` に戻す。
     var pendingContinuationOutcome: PendingContinuationOutcome?
+
+    /// 再変換の対象になる、最近確定した語（古い順、上限 `maxRecentCommits`）。カーソル左の本文と照合して使うので、
+    /// フォーカスが移っても残す。
+    var recentCommits: [CommittedWord] = []
+    /// 再変換中なら、置き換える前の語。組成が終わると `nil`。
+    var reconversion: CommittedWord?
 
     public init(db: DatabaseManager = .shared, azooKeyConverter: (any AzooKeyConverting)? = nil) {
         self.db = db
@@ -241,6 +248,10 @@ public struct InputHandler {
     }
 
     public mutating func doEscape(client: TextInputClient) -> (consumed: Bool, candidateAction: CandidateAction) {
+        if reconversion != nil {
+            restoreReconvertedWord(outcome: .cancelled, client: client)
+            return (true, .dismiss)
+        }
         let reading = state.finalizedText
         let wasExplicit = candidateSession.isExplicitlySelected
         guard state.reset() else { return (false, .none) }

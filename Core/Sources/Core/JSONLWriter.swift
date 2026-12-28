@@ -30,6 +30,13 @@ enum JSONLWriter {
             logLabel: "continuation log"
         )
 
+        static let reconversionLog = TrimPolicy(
+            userDefaultsKey: "lastReconversionLogTrimDate",
+            maxLines: 20_000,
+            retentionDays: 90,
+            logLabel: "reconversion log"
+        )
+
         static let fetchLog = TrimPolicy(
             userDefaultsKey: "lastFetchLogTrimDate",
             maxLines: 100_000,

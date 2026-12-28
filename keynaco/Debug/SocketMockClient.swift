@@ -27,6 +27,12 @@ final class SocketMockClient: NSObject, TextInputClient, IMKTextInput, @unchecke
     }
     func setMarkedText(_ text: String, selectionRange: NSRange) { markedText = text }
     func cursorRect() -> NSRect { .zero }
+    func text(in range: NSRange) -> String? { attributedSubstring(from: range)?.string }
+    /// 再変換の開始。カーソル左の確定済みテキストを本文から外し、marked text にする。
+    func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange) {
+        if let range = Range(replacementRange, in: documentBefore) { documentBefore.removeSubrange(range) }
+        markedText = text
+    }
 
     var hasPendingInsertions: Bool { !insertedTexts.isEmpty }
 

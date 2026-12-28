@@ -25,6 +25,7 @@ class InputController: IMKInputController, @unchecked Sendable {
     private let inputQualityLogger = InputQualityLogger()
     private let divergenceLogger = CandidateDivergenceLogger()
     private let continuationLogger = ContinuationLogger()
+    private let reconversionLogger = ReconversionLogger()
 
     override init!(server: IMKServer!, delegate: Any!, client inputClient: Any!) {
         super.init(server: server, delegate: delegate, client: inputClient)
@@ -128,6 +129,7 @@ class InputController: IMKInputController, @unchecked Sendable {
         inputQualityLogger.flushForced()
         divergenceLogger.flushForced()
         continuationLogger.flushForced()
+        reconversionLogger.flushForced()
         engine.handler.azooKeyConverter.fetchLogger.flushForced()
         super.deactivateServer(sender)
     }
@@ -327,6 +329,9 @@ class InputController: IMKInputController, @unchecked Sendable {
         }
         for record in effects.continuationRecords {
             continuationLogger.append(record: record, appVersion: AppVersion.logLabel)
+        }
+        for record in effects.reconversionRecords {
+            reconversionLogger.append(record: record, appVersion: AppVersion.logLabel)
         }
         for commit in effects.commits {
             schedulePOSClassification(output: commit.output, reading: commit.reading)

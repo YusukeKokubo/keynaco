@@ -8,7 +8,7 @@ import XCTest
 @MainActor
 final class EnterCommitsShownTextTests: XCTestCase {
     private enum Key: String, CaseIterable, CustomStringConvertible {
-        case a, k, n, comma = ",", space = "␣", down = "↓", up = "↑", backspace = "⌫", escape = "⎋", arrive = "★"
+        case a, k, n, comma = ",", space = "␣", down = "↓", up = "↑", backspace = "⌫", escape = "⎋", reconvert = "⟲", arrive = "★"
 
         var description: String { rawValue }
 
@@ -21,6 +21,7 @@ final class EnterCommitsShownTextTests: XCTestCase {
             case .down: .init(keyCode: KeyCode.downArrow, characters: nil, baseCharacters: nil, modifiers: [])
             case .up: .init(keyCode: KeyCode.upArrow, characters: nil, baseCharacters: nil, modifiers: [])
             case .backspace: .init(keyCode: KeyCode.backspace, characters: "\u{08}", baseCharacters: "\u{08}", modifiers: [])
+            case .reconvert: .init(keyCode: 15, characters: "\u{12}", baseCharacters: "R", modifiers: [.control, .shift])
             case .escape: .init(keyCode: KeyCode.escape, characters: nil, baseCharacters: nil, modifiers: [])
             }
         }
@@ -67,7 +68,8 @@ final class EnterCommitsShownTextTests: XCTestCase {
         engine.activate()
         engine.handler.ignoreNextModeSwitch = false
         engine.scheduler.holdsFetchUntilReleased = true
-        let client = MockTextClient()
+        engine.handler.rememberForReconversion(CommittedWord(output: "元", reading: "ああ"))
+        let client = DocumentTextClient("元")
         for key in keys {
             if let stroke = key.stroke {
                 _ = engine.keyDown(stroke, client: client, environment: environment)
@@ -79,9 +81,9 @@ final class EnterCommitsShownTextTests: XCTestCase {
         let session = engine.handler.candidateSession
         let state = engine.handler.state
         let marked = client.markedText
-        let insertedBefore = client.inserted.count
+        let documentBefore = client.document
         _ = engine.keyDown(enter, client: client, environment: environment)
-        let committed = client.inserted.dropFirst(insertedBefore).joined()
+        let committed = String(client.document.dropFirst(documentBefore.count))
 
         let label = "\(keys.map(\.description).joined()) marked=\(marked) committed=\(committed)"
         var violations: [String] = []

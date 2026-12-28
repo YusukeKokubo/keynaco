@@ -8,6 +8,8 @@ public protocol TextInputClient: AnyObject {
     func setMarkedText(_ text: NSAttributedString, selectionRange: NSRange)
     func selectedRange() -> NSRange
     func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange)
+    /// 確定済みの本文を読む。アプリが返さないときは `nil`。
+    func text(in range: NSRange) -> String?
     func cursorRect() -> NSRect
 }
 
@@ -18,6 +20,7 @@ public extension TextInputClient {
     }
     /// selectedRange 未サポートのアプリ向けデフォルト実装
     func selectedRange() -> NSRange { NSRange(location: NSNotFound, length: 0) }
+    func text(in range: NSRange) -> String? { nil }
     /// replacementRange 未サポートのアプリ向けデフォルト実装
     func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange) {
         setMarkedText(text, selectionRange: selectionRange)

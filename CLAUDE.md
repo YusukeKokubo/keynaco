@@ -124,6 +124,7 @@ Instruments は IME では実用的でない（UI にフォーカスが奪われ
 - **`baseCharacters` vs `characters`**: Shift押下時、`characters`はシフト文字（`>`）、`baseCharacters`は素文字（`.`）。Shift+`,`/`.` は `characters` が `<`/`>` となり Bracket モード（`＜`/`＞` 候補）に入る
 - **z シーケンス**: `z` + 記号/矢印キーで特殊文字を挿入（`zCharMap` / `zArrowMap` 定義）。`InputHandlerZSequenceTests.swift` 参照。
 - **Bracket モード（`?` / `(` / `[` / `{` / `「` / `,` / `.` 等）**: 組成なし・ASCII モードでない状態でトリガー。`bracketOptions` マップで対応文字ペアを定義。US キーボードの `?` は `Shift+/`（`baseCharacters="/"`）なのでキーボード判定が必要（`InputHandler+Candidates.swift` 参照）。
+- **Control+Shift+R（再変換）**: 組成なし・日本語モードで、カーソルのすぐ左にある最近確定した語を読みに戻す。対象が無いかアプリが本文を返さなければ、消費せずアプリに渡す。`InputHandler+Reconversion.swift` 参照。
 - **Space（keyCode 49）**: 組成中・候補非表示なら候補窓表示（`buildCandidateList(trigger: .explicit)`）。候補表示中は passive なら explicit リビルド、explicit 選択済みなら次候補。未吸収ローマ字があるときは組み込み後に `.explicit` で再構築。
 
 ## macOS 26 IME の罠
