@@ -84,7 +84,7 @@ public final class InputEngine {
         let result = KeyDownResult(consumed: consumed, candidateAction: action, effects: takeEffects())
 
         let composedHiraganaWasEmpty = composedHiraganaBefore.isEmpty
-        // 再変換の開始では、本文がもう読みに置き換わっていてカーソル左に読みが混ざるので取らない。
+        // 再変換の開始では、カーソル左にまだ元の語が残っているので取らない。
         let newSnapshot = composedHiraganaWasEmpty && !handler.state.composedHiragana.isEmpty && handler.reconversion == nil
             ? env.surroundingSnapshot()
             : nil
@@ -120,6 +120,7 @@ public final class InputEngine {
         handler.committedHistory = []
         handler.lastConfirmedContext = nil
         handler.reconversion = nil
+        handler.pendingReplacementRange = nil
         handler.sessionTextBuffer = ""
         handler.leftContextIMKCache = .empty
         handler.leftContext = .empty

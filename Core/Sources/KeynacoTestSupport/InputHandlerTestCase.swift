@@ -27,19 +27,28 @@ final class MockTextClient: TextInputClient {
 }
 
 /// 本文と marked text を持つクライアント。カーソルは本文の末尾に置く。
+/// Chromium と同じく、1 回の keyDown で最後に呼ばれた `setMarkedText` の置き換え範囲だけを `endKeyDown` で使う。
 final class DocumentTextClient: TextInputClient {
     private(set) var document: String
     private(set) var markedText = ""
     /// `false` なら、本文もカーソル位置も返さないアプリになる。
     var exposesDocument = true
+    private var replacementRange: NSRange?
 
     init(_ document: String = "") { self.document = document }
 
     func insertText(_ text: String) { document += text; markedText = "" }
-    func setMarkedText(_ text: String, selectionRange: NSRange) { markedText = text }
-    func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange) {
-        document.removeSubrange(Range(replacementRange, in: document)!)
+    func setMarkedText(_ text: String, selectionRange: NSRange) {
         markedText = text
+        replacementRange = nil
+    }
+    func setMarkedText(_ text: String, selectionRange: NSRange, replacementRange: NSRange) {
+        markedText = text
+        self.replacementRange = replacementRange
+    }
+    func endKeyDown() {
+        if let range = replacementRange { document.removeSubrange(Range(range, in: document)!) }
+        replacementRange = nil
     }
     func selectedRange() -> NSRange {
         NSRange(location: exposesDocument ? (document + markedText).utf16.count : NSNotFound, length: 0)

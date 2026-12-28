@@ -120,6 +120,10 @@ public struct InputHandler {
     /// 再変換の対象になる、最近確定した語（古い順、上限 `maxRecentCommits`）。カーソル左の本文と照合して使うので、
     /// フォーカスが移っても残す。
     var recentCommits: [CommittedWord] = []
+    /// 再変換を始めたキーの `syncMarkedText` で、marked text に置き換える確定済みの範囲。
+    /// Chromium は 1 回の keyDown で最後に呼ばれた `setMarkedText` の範囲しか使わないので、読みを先に送らず、
+    /// 候補を反映した marked text と一緒に 1 回で送る。
+    var pendingReplacementRange: NSRange?
     /// 再変換中なら、置き換える前の語。組成が終わると `nil`。
     var reconversion: CommittedWord?
 
@@ -207,12 +211,18 @@ public struct InputHandler {
             selectedCandidate: session.selectedText
         )
         let selection = NSRange(location: text.utf16.count, length: 0)
-        if text == lastSyncedMarkedText, selection == lastSyncedMarkedSelection {
+        let replacement = pendingReplacementRange
+        pendingReplacementRange = nil
+        if replacement == nil, text == lastSyncedMarkedText, selection == lastSyncedMarkedSelection {
             return
         }
         lastSyncedMarkedText = text
         lastSyncedMarkedSelection = selection
-        client.setMarkedText(text, selectionRange: selection)
+        if let replacement {
+            client.setMarkedText(text, selectionRange: selection, replacementRange: replacement)
+        } else {
+            client.setMarkedText(text, selectionRange: selection)
+        }
     }
 
     public mutating func doBackspace(client: TextInputClient) -> (consumed: Bool, candidateAction: CandidateAction) {

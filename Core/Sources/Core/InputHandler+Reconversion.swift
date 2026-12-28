@@ -40,12 +40,7 @@ extension InputHandler {
         reconversion = word
         state.composedHiragana = word.reading
 
-        client.setMarkedText(
-            word.reading,
-            selectionRange: NSRange(location: word.reading.utf16.count, length: 0),
-            replacementRange: NSRange(location: cursor.location - wordLength, length: wordLength)
-        )
-        invalidateMarkedTextSyncCache()
+        pendingReplacementRange = NSRange(location: cursor.location - wordLength, length: wordLength)
         return (true, selectingFirstAlternative(to: word.output, in: buildCandidateList(trigger: .explicit)))
     }
 

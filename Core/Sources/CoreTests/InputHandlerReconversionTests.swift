@@ -165,7 +165,8 @@ final class InputHandlerReconversionTests: XCTestCase {
     // MARK: ヘルパー
 
     private func keyDown(_ code: UInt16, _ chars: String?, base: String? = nil, _ modifiers: NSEvent.ModifierFlags = []) -> InputEngine.KeyDownResult {
-        engine.keyDown(
+        defer { client.endKeyDown() }
+        return engine.keyDown(
             .init(keyCode: code, characters: chars, baseCharacters: base ?? chars, modifiers: modifiers),
             client: client,
             environment: .init(

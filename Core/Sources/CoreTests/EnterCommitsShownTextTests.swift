@@ -73,6 +73,7 @@ final class EnterCommitsShownTextTests: XCTestCase {
         for key in keys {
             if let stroke = key.stroke {
                 _ = engine.keyDown(stroke, client: client, environment: environment)
+                client.endKeyDown()
             } else {
                 await engine.scheduler.releaseHeldFetch()
             }
