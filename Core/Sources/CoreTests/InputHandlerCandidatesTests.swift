@@ -589,20 +589,43 @@ final class InputHandlerCandidatesTests: InputHandlerTestCase {
                 handler.db.addUserDict(input: "めあど", output: "a@example.com")
                 if alreadyConfirmed { handler.db.recordPrefixes(reading: "めあど", output: "a@example.com") }
                 typeRomaji(romaji)
-                guard let payload = handler.buildCandidateList(trigger: .whileTyping).showPayload,
-                      let row = payload.candidates.firstIndex(of: "a@example.com") else {
-                    XCTFail("登録語が出るはず: \(romaji)"); continue
-                }
-                arrange(CandidateContext(
-                    isVisible: true, selectedRow: row, selectedText: "a@example.com",
-                    isExplicitlySelected: true, rows: payload.rows
-                ))
-                _ = press(keyCode: 36)
-                XCTAssertEqual(client.inserted.last, "a@example.com")
-                let readings = handler.db.fetchAllHistory().filter { $0.output == "a@example.com" }.map(\.input)
-                XCTAssertEqual(readings, ["めあど"], "\(romaji) 確定済み=\(alreadyConfirmed)")
+                selectAndConfirm("a@example.com")
+                XCTAssertEqual(learnedReadings(of: "a@example.com"), ["めあど"], "\(romaji) 確定済み=\(alreadyConfirmed)")
             }
         }
+    }
+
+    /// 子音が残ったまま（`kaisyat` の `t`）履歴の候補を選んでも、`かいしゃt` ではなく元の読みで覚える。
+    func testChoosingHistoryCandidateWithPendingConsonantLearnsFullReading() {
+        handler.db.recordPrefixes(reading: "かいしゃていぎ", output: "会社定義")
+        handler.db.upsertPOSClassification(output: "会社定義", reading: "かいしゃていぎ", pos: "noun", lcid: 1285)
+        typeRomaji("kaisyat")
+        selectAndConfirm("会社定義")
+        XCTAssertEqual(learnedReadings(of: "会社定義"), ["かいしゃていぎ"])
+    }
+
+    /// 辞書の候補も、候補を出した読みで覚える。
+    func testChoosingDictionaryCandidateWithPendingConsonantLearnsListedReading() {
+        typeRomaji("kaisyat")
+        selectAndConfirm("会社")
+        XCTAssertEqual(learnedReadings(of: "会社"), ["かいしゃ"])
+    }
+
+    private func selectAndConfirm(_ text: String, file: StaticString = #filePath, line: UInt = #line) {
+        guard let payload = handler.buildCandidateList(trigger: .whileTyping).showPayload,
+              let row = payload.candidates.firstIndex(of: text) else {
+            XCTFail("\(text) が候補に出るはず", file: file, line: line); return
+        }
+        arrange(CandidateContext(
+            isVisible: true, selectedRow: row, selectedText: text,
+            isExplicitlySelected: true, rows: payload.rows
+        ))
+        _ = press(keyCode: 36)
+        XCTAssertEqual(client.inserted.last, text, file: file, line: line)
+    }
+
+    private func learnedReadings(of output: String) -> [String] {
+        handler.db.fetchAllHistory().filter { $0.output == output }.map(\.input)
     }
 
     // MARK: - 重複排除

@@ -33,7 +33,7 @@ extension InputHandler {
     /// 学習 → 文脈の更新 → 送出 → 続きの準備 → 記録の順に行う。
     mutating func commit(_ target: CommitTarget, client: TextInputClient) {
         let reading = state.finalizedText
-        let commitment = learn(target, inputKey: reading)
+        let commitment = learn(target, inputKey: learningReading(for: target))
         let text = commitment.text
 
         let previousReading = lastCommittedReading
@@ -58,6 +58,13 @@ extension InputHandler {
     }
 
     // MARK: 学習
+
+    /// 学習に使う読み。候補は未確定の子音を除いた読みで出していて、確定するとその子音は捨てられる。
+    /// `finalizedText` で覚えると、`めあd` のような打ち終わらない読みの行が履歴に残る。
+    private func learningReading(for target: CommitTarget) -> String {
+        if case .candidate = target, !state.composedHiragana.isEmpty { return state.composedHiragana }
+        return state.finalizedText
+    }
 
     private func learn(_ target: CommitTarget, inputKey: String) -> Commitment {
         let normalizedInput = inputKey.allSatisfy({ $0.isASCII }) ? inputKey.lowercased() : inputKey
@@ -98,11 +105,9 @@ extension InputHandler {
             guard source != .number, source != .dateTime, !Self.isGenerated(text, from: normalizedInput) else {
                 return Commitment(text: text, word: CommittedWord(output: text, reading: inputKey), isGenerated: true)
             }
-            // 途中の読みで選んだ登録語は、登録した読みで覚える（`めあ` や `めあd` の行を作らない）。
-            // 候補は未確定の子音を除いた読みで出しているので、登録した読みも同じ読みから引く。
-            let isMidReading = source == .userDict(isExact: false) || source == .historyPrefix
-            let registeredReading = isMidReading
-                ? db.userDictFullReading(from: state.composedHiragana, output: text) : nil
+            // 途中の読みで選んだ登録語は、登録した読みで覚える（`めあ` だけの行を作らない）。
+            let registeredReading = source == .userDict(isExact: false)
+                ? db.userDictFullReading(from: normalizedInput, output: text) : nil
             return learnWord(
                 text, inputKey: inputKey,
                 historyReading: registeredReading ?? resolvedHistoryReading(userReading: normalizedInput, inputKey: inputKey, output: text),
