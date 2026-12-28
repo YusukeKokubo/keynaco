@@ -7,8 +7,8 @@ enum CandidateScoreBuilder {
     static let historyScoreCutoff = 0.5
     /// ユーザー辞書 exact（POC 値。Phase 1 暫定）。
     static let userDictExactScore = 50.0
-    /// ユーザー辞書 prefix（POC 値。Phase 1 暫定）。
-    static let userDictPrefixScore = 30.0
+    /// 途中の読みで出すユーザー辞書の語の上限。
+    static let userDictPrefixLimit = 3
     /// ユーザー設定 hiraganaPreferred（POC 値。Phase 2 暫定）。
     static let hiraganaUserBonus = 100.0
     /// 組み込み助詞等 HiraganaPreferredBuiltins（POC 値。Phase 2 暫定）。
@@ -29,6 +29,7 @@ enum CandidateScoreBuilder {
         /// 履歴 1 件は exact / prefix どちらか or 両方の score を持つ（PLAN260624d）。
         let historyEntries: [HistoryEntry]
         let userDictExact: [String]
+        /// 読みの途中で出す登録語。並びはスコアで決めない（`insertUserDictPrefix`）。
         let userDictPrefix: [String]
         let azooKeyCandidates: [AzooKeyCandidate]
         /// Zenzai 込み API 順。空なら rank ボーナスなし。
@@ -109,14 +110,6 @@ enum CandidateScoreBuilder {
             ))
         }
 
-        for output in input.userDictPrefix {
-            upsert(ScoredCandidate(
-                text: output,
-                score: Self.userDictPrefixScore,
-                source: .userDict(isExact: false)
-            ))
-        }
-
         if let bonusKind = input.hiraganaBonus {
             let bonusScore = bonusKind == .userSetting
                 ? Self.hiraganaUserBonus
@@ -191,7 +184,30 @@ enum CandidateScoreBuilder {
                 readingAboveContinuations: readingAboveContinuations
             )
         }
-        return sorted
+        return insertUserDictPrefix(input.userDictPrefix, into: sorted, trigger: input.trigger)
+    }
+
+    /// 他のソースに無い登録語を足す。打鍵中は Enter で確定する 1 行目を変えないよう 2 行目以降（続きがあればその下）、
+    /// Space では末尾に置く。履歴にある語は履歴の順位に従うので、ここでは足さない。
+    private static func insertUserDictPrefix(
+        _ outputs: [String],
+        into sorted: [ScoredCandidate],
+        trigger: CandidateListTrigger
+    ) -> [ScoredCandidate] {
+        var seen = Set(sorted.map(\.text))
+        let added = outputs.filter { seen.insert($0).inserted }.prefix(userDictPrefixLimit).map {
+            ScoredCandidate(text: $0, score: 0, source: .userDict(isExact: false))
+        }
+        guard trigger == .whileTyping else { return sorted + added }
+        // 1 行目になる候補が無ければ出さない（AzooKey の到着前に登録語だけが 1 行目に来るのを防ぐ）。
+        guard !sorted.isEmpty else { return [] }
+        let lastContinuation = sorted.lastIndex {
+            if case .continuation = $0.source { return true }
+            return false
+        }
+        var result = sorted
+        result.insert(contentsOf: added, at: (lastContinuation ?? 0) + 1)
+        return result
     }
 
     /// 外来語シグナルのある読みで、AzooKey がひらがな生表記（テキスト = 読み）を

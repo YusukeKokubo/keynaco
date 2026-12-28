@@ -69,6 +69,23 @@ final class InputEngineTests: XCTestCase {
         }
     }
 
+    /// AzooKey の到着前に登録語だけが 1 行目に来て Enter で確定される、を起こさない。
+    func testUserDictWordWaitsForAzooKeyAndStaysBelowFirstRow() async {
+        let engine = makeEngine(lines: ["メア"])
+        engine.handler.db.addUserDict(input: "めあど", output: "a@example.com")
+        type(engine, "mea")
+        XCTAssertFalse(engine.handler.candidateSession.candidates.contains("a@example.com"))
+
+        let idle = await engine.scheduler.waitUntilIdle(timeoutNanoseconds: 1_000_000_000)
+        XCTAssertTrue(idle)
+        XCTAssertEqual(Array(engine.handler.candidateSession.candidates.prefix(2)), ["メア", "a@example.com"])
+
+        _ = press(engine, KeyCode.downArrow)
+        _ = press(engine, KeyCode.enter)
+        XCTAssertEqual(client.inserted.last, "a@example.com")
+        XCTAssertEqual(historyCount(engine, reading: "めあど", output: "a@example.com"), 1)
+    }
+
     /// 文頭（確定履歴なし）の確定でも、POS 分類に渡す読みが付く（ISSUE261203）。
     func testEnterReturnsCommitWithReadingAndSessionRecord() {
         let engine = makeEngine()
