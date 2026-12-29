@@ -42,10 +42,6 @@ struct CandidatePanelModel: Equatable {
         return ranks
     }
 
-    func section(for row: Int) -> CandidateRowSection {
-        CandidateRowMetadata.section(row: row, rows: rows)
-    }
-
     func showsDeleteButton(at row: Int) -> Bool {
         CandidateRowMetadata.showsDeleteButton(row: row, rows: rows)
     }
@@ -58,14 +54,9 @@ struct CandidatePanelModel: Equatable {
         CandidateRowMetadata.showsSectionDivider(row: row, rows: rows)
     }
 
-    /// 行右端のセクションラベル。セクション境界行のみ非空。
+    /// 行右端のセクションラベル。履歴が続くまとまりの先頭行だけ「履歴」、ほかは空。
     func sectionLabel(for row: Int) -> String {
-        guard showsSectionDivider(at: row) else { return "" }
-        switch section(for: row + 1) {
-        case .history: return "履歴"
-        case .dictionary: return "辞書"
-        default: return ""
-        }
+        CandidateRowMetadata.startsHistoryRun(row: row, rows: rows) ? "履歴" : ""
     }
 
     var selectedText: String? { session.selectedText }

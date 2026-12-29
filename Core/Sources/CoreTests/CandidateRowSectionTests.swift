@@ -42,6 +42,21 @@ final class CandidateRowSectionTests: XCTestCase {
         XCTAssertTrue(CandidateRowMetadata.showsDeleteButton(row: 2, rows: rows(sources)))
     }
 
+    func testHistoryRunStartsOnlyAtFirstHistoryRow() {
+        let r = rows([
+            .hiraganaBuiltin,
+            .historyExact,
+            .historyPrefix,
+            .azooKey(rank: 0),
+            .historyPrefix,
+            nil,
+        ])
+        XCTAssertEqual(
+            r.indices.map { CandidateRowMetadata.startsHistoryRun(row: $0, rows: r) },
+            [false, true, false, false, true, false]
+        )
+    }
+
     func testSectionDividerOnSourceTransition() {
         let sources: [ScoredCandidate.Source] = [
             .historyPrefix,

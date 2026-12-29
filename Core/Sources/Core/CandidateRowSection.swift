@@ -47,6 +47,11 @@ public enum CandidateRowMetadata {
         return isHistoryDeletable(source: source)
     }
 
+    /// 履歴の行が続くまとまりの先頭か。スコア順に並ぶため、まとまりは複数できることがある。
+    public static func startsHistoryRun(row: Int, rows: [CandidateRow]) -> Bool {
+        isHistoryRow(row: row, rows: rows) && !isHistoryRow(row: row - 1, rows: rows)
+    }
+
     public static func showsDeleteButton(row: Int, rows: [CandidateRow]) -> Bool {
         isHistoryRow(row: row, rows: rows)
     }
